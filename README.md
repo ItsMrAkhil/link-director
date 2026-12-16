@@ -70,3 +70,8 @@ On GitHub: **Actions → Release → Run workflow**, and pick which part of the 
 - Safari profiles and Arc spaces: no public way to choose them.
 - Firefox profiles open with `-P`; if that profile is already running elsewhere Firefox may refuse.
 - Developer ID signing and notarisation, needed to give the app to other people.
+
+## Licence
+
+MIT: see [LICENSE](LICENSE). The picker's tick sound, `Resources/Sounds/tick.mp3`, is Mixkit's
+"Cool interface click tone", used under the [Mixkit free licence](https://mixkit.co/license/#sfxFree), not MIT.
