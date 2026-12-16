@@ -16,8 +16,10 @@ enum Snapshot {
         try? FileManager.default.copyItem(at: real, to: copy)
         if ProcessInfo.processInfo.environment["LINKDIRECTOR_SETTINGS"] == nil { setenv("LINKDIRECTOR_SETTINGS", copy.path, 1) }
         let store = Store.shared
-        // Sample recent links, saved only to the snapshot's copy of the settings.
-        if store.prefs.recent.isEmpty, let b = store.visibleBrowsers.first {
+        // Sample recent links, saved only to the snapshot's copy of the settings. Demo mode always
+        // uses them, so screenshots never show your own links.
+        let demo = ProcessInfo.processInfo.environment["LINKDIRECTOR_DEMO"] != nil
+        if store.prefs.recent.isEmpty || demo, let b = store.visibleBrowsers.first {
             let now = Date()
             store.prefs.recent = [
                 RecentLink(url: URL(string: "https://www.figma.com/design/8x2Hq/Checkout-flow")!, openedIn: "Figma", targetID: "app:figma",
