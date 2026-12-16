@@ -55,7 +55,8 @@ On GitHub: **Actions → Release → Run workflow**, and pick which part of the 
 1. It compares the code with the last release (the newest `v1.2.3` tag). Only `Sources`, `Resources`,
    `Package.swift` and `build.sh` count, so README or workflow edits alone don't make a release.
    If nothing changed, it stops there and says so.
-2. Otherwise it runs the tests, builds the app and makes a **draft** release with the zip attached
+2. Otherwise it runs the tests, builds the app and makes a **draft** release with a `.dmg` attached
+   (`Tools/make-dmg.sh`: the app next to an Applications shortcut, to drag across)
    and the changes since the last release listed.
 3. Open the draft, write the release notes and press **Publish release**. Publishing tags the commit,
    which becomes the "last release" for next time. Running the workflow again before publishing

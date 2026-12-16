@@ -51,9 +51,13 @@ $changes
 
 ## Installing
 
-Download **Link-Director-$version.zip**, open it and move **Link Director** to Applications.
-It isn't signed with an Apple Developer ID yet, so the first time macOS stops it from opening:
-open **System Settings → Privacy & Security** and click **Open Anyway**.
+1. Download **Link-Director-$version.dmg** and open it.
+2. Drag **Link Director** onto the **Applications** folder next to it.
+3. Open Link Director from Applications. It isn't signed with an Apple Developer ID, so the first
+   time macOS stops it: click **Done**, then open **System Settings → Privacy & Security** and click
+   **Open Anyway**. After that it opens normally.
+
+Link Director lives in the menu bar. Open its Settings there to make it your default browser.
 NOTES
 
 echo "last=${last:-none}"

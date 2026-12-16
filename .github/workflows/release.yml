@@ -1,6 +1,6 @@
 # Actions → Release → Run workflow.
 # Stops if the app hasn't changed since the last release. Otherwise it tests and builds the app
-# and makes a draft release with the zip attached and the changes listed. Write the notes on the
+# and makes a draft release with the .dmg attached and the changes listed. Write the notes on the
 # draft and press "Publish release": that publishes it and tags the commit.
 name: Release
 
@@ -67,7 +67,7 @@ jobs:
           plutil -replace CFBundleShortVersionString -string "$VERSION" Resources/Info.plist
           plutil -replace CFBundleVersion -string "${{ github.run_number }}" Resources/Info.plist
           ./build.sh
-          ditto -c -k --sequesterRsrc --keepParent "build/Link Director.app" "build/Link-Director-$VERSION.zip"
+          Tools/make-dmg.sh "$VERSION"
 
       - name: Write the draft notes
         run: Tools/release-check.sh "${{ inputs.bump }}"
@@ -77,7 +77,7 @@ jobs:
           # Drafts left by earlier runs were never published: this one replaces them.
           gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName' |
             while read -r tag; do gh release delete "$tag" --yes; done
-          url=$(gh release create "v$VERSION" "build/Link-Director-$VERSION.zip" \
+          url=$(gh release create "v$VERSION" "build/Link-Director-$VERSION.dmg" \
             --draft --target "$GITHUB_SHA" --title "Link Director $VERSION" --notes-file build/release-notes.md)
           {
             echo "### Draft ready: Link Director $VERSION"
