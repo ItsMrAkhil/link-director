@@ -83,6 +83,13 @@ struct StatusMenuView: View {
         VStack(alignment: .leading, spacing: 1) {
             header
             line
+            if let update = store.availableUpdate {
+                MenuRow(title: "Link Director \(update.version) is available", detail: "You have \(Updater.currentVersion) · Download from GitHub",
+                        icon: NSApp.applicationIconImage, symbol: "arrow.down.circle") {
+                    run { NSWorkspace.shared.open(update.url) }
+                }
+                line
+            }
             // Only matters while links skip the picker.
             if !store.pickerActive {
                 heading(store.isPaused ? "While paused, links open in" : "Links open in")
@@ -111,6 +118,10 @@ struct StatusMenuView: View {
                 MenuRow(title: "Make Link Director your default browser…") {
                     run { DefaultBrowser.make { store.refreshDefault() } }
                 }
+            }
+            MenuRow(title: Updater.shared.isChecking ? "Checking for Updates…" : "Check for Updates…",
+                    enabled: !Updater.shared.isChecking) {
+                run { Updater.shared.check(manual: true) }
             }
             MenuRow(title: "Settings…", shortcut: "⌘,") { run { SettingsWindow.shared.show() } }
             line

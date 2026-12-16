@@ -374,6 +374,13 @@ struct GeneralPage: View {
         }
     }
 
+    private var updateDetail: String {
+        let current = Updater.currentVersion
+        if let update = store.availableUpdate { return "\(update.version) is available. You have \(current)" }
+        if store.prefs.latestRelease != nil { return "You have \(current), the latest" }
+        return "You have \(current)"
+    }
+
     private func delayLabel(_ d: Int) -> String { d == 0 ? "Never" : "After \(d) seconds" }
 
     private var linksSection: some View {
@@ -403,6 +410,17 @@ struct GeneralPage: View {
             }
             SettingRow(title: "Appearance") {
                 Seg(options: Appearance.allCases.map { ($0, $0.label) }, value: $store.prefs.appearance)
+            }
+            SettingRow(title: "Check for updates", detail: updateDetail) {
+                if let update = store.availableUpdate {
+                    PlainButton(title: "Download", primary: true, height: 24) { NSWorkspace.shared.open(update.url) }
+                } else {
+                    PlainButton(title: Updater.shared.isChecking ? "Checking…" : "Check Now", height: 24) {
+                        Updater.shared.check(manual: true)
+                    }
+                    .disabled(Updater.shared.isChecking)
+                }
+                LDSwitch(isOn: $store.prefs.checkForUpdates).help("Check once a day")
             }
             SettingRow(title: "Reopen last link in another browser") {
                 Text("⌥⌘L").font(.system(size: 12, weight: .semibold)).tracking(0.5)

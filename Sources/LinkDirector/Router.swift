@@ -84,7 +84,7 @@ final class Router {
     }
 
     /// Where a link would go, for "Test a link" and the command line: a lead-in and the result,
-    /// such as "Matches rule 2 → " and "Chrome — Work".
+    /// such as "Matches rule 2 → " and "Chrome · Work".
     func explain(_ raw: URL, source: LinkSource? = nil) -> (lead: String, result: String) {
         let url = prepare(raw)
         switch decide(url, source: source) {

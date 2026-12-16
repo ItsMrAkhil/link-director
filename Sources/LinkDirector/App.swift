@@ -11,6 +11,7 @@ enum LinkDirectorMain {
         }
         // Checks for development, run from a terminal.
         if args.contains("--list") { CLI.list(); exit(0) }
+        if args.contains("--check-updates") { CLI.checkUpdates() }
         if args.contains("--check-sounds") { print(Sounds.describe()); exit(0) }
         if let what = value(after: "--login-item") { CLI.loginItem(what); exit(0) }
         if let url = value(after: "--route") { CLI.route(url); exit(0) }
@@ -49,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         HotKey.register { PickerWindow.shared.reopenLast() }
         Store.shared.startWatchingBrowsers()
+        Updater.shared.start()
 
         if !Store.shared.prefs.onboarded {
             Store.shared.prefs.onboarded = true
@@ -145,6 +147,19 @@ enum Glyph {
 }
 
 enum CLI {
+    /// Asks GitHub for the latest release and compares it with this copy.
+    static func checkUpdates() -> Never {
+        Updater.fetchLatest { r in
+            guard let r else { print("Couldn't reach GitHub"); exit(1) }
+            let newer = Updater.isNewer(r.version, than: Updater.currentVersion)
+            print("Latest release \(r.version), this copy \(Updater.currentVersion): \(newer ? "update available" : "up to date")")
+            print(r.url.absoluteString)
+            exit(0)
+        }
+        RunLoop.main.run()
+        exit(1)
+    }
+
     static func list() {
         let store = Store.shared
         print("Browsers (picker order):")

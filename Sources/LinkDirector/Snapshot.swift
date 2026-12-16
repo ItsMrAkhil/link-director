@@ -72,6 +72,17 @@ enum Snapshot {
                 SettingsState.shared.tab = tab
                 save(SettingsView(), look: look, background: false, to: dir.appendingPathComponent("settings-\(tab.rawValue)-\(name).png"))
             }
+
+            // With a newer release waiting, as after an update check.
+            let latest = store.prefs.latestRelease
+            store.prefs.latestRelease = Release(version: "9.0.0", url: Updater.releasesPage)
+            save(StatusMenuView(close: {}), look: look, background: true, to: dir.appendingPathComponent("menu-update-\(name).png"))
+            SettingsState.shared.tab = .general
+            save(SettingsView(), look: look, background: false, to: dir.appendingPathComponent("settings-general-update-\(name).png"))
+            save(NoticeView(title: "Link Director 9.0.0 is available", subtitle: "You have \(Updater.currentVersion)",
+                            icon: NSApp.applicationIconImage, action: "Download", onAction: {}, onClose: {}),
+                 look: look, background: true, to: dir.appendingPathComponent("notice-update-\(name).png"))
+            store.prefs.latestRelease = latest
         }
         print("Saved snapshots to \(dir.path)")
     }

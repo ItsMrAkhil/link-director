@@ -1,7 +1,7 @@
 # Link Director
 
 A macOS menu bar app that becomes your default browser and asks where each link should open:
-an app at key 0 (Figma, Zoom, Notion, Slack…), then every browser and profile at keys 1–9.
+an app at key 0 (Figma, Zoom, Notion, Slack…), then every browser and profile at keys 1 to 9.
 
 <p align="center">
   <img src="docs/screenshots/picker.png" width="420" alt="The picker: a Figma link from Slack, with the Figma app as option 0 and four browsers below">
@@ -14,6 +14,9 @@ Download the `.dmg` from the [latest release](https://github.com/ItsMrAkhil/link
 open it and drag **Link Director** onto **Applications**. It isn't signed with an Apple Developer ID, so
 the first time you open it macOS stops it: open **System Settings → Privacy & Security** and click
 **Open Anyway**. Then make it your default browser from its menu bar menu.
+
+Link Director checks GitHub for a newer release about once a day and tells you when there is one.
+You can check yourself from its menu, or turn this off in Settings → General.
 
 ## Screenshots
 
@@ -53,7 +56,7 @@ APP="build/Link Director.app/Contents/MacOS/LinkDirector"
 1. Picker off or paused → opens in the fallback browser, with a notice.
 2. A matching rule (Settings → Rules) → opens there, with a notice and a **Change** button.
 3. An installed app set to **Open automatically** → opens in the app, with **Choose a browser**.
-4. Otherwise → the picker. 0 = app, 1–9 = browsers, ↑↓ ↩, ⌥ = private window, esc, type to filter.
+4. Otherwise → the picker. 0 = app, 1-9 = browsers, ↑↓ ↩, ⌥ = private window, esc, type to filter.
 
 Settings are saved in `~/Library/Application Support/Link Director/settings.json`.
 

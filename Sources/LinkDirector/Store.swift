@@ -92,7 +92,7 @@ final class Store: ObservableObject {
     }
 
     func name(for b: BrowserProfile) -> String {
-        b.profileName == nil ? label(for: b) : "\(b.shortName) — \(label(for: b))"
+        b.profileName == nil ? label(for: b) : "\(b.shortName) · \(label(for: b))"
     }
 
     /// The badge letter on the browser icon, for profiles.
@@ -117,16 +117,17 @@ final class Store: ObservableObject {
         if ids != prefs[keyPath: list] { prefs[keyPath: list] = ids }
     }
 
-    /// Number key in the picker, or nil when hidden or past 9.
     /// `LINKDIRECTOR_DEMO=1`, for screenshots: sample account emails, and no Chrome for Testing.
     private static func demo(_ list: [BrowserProfile]) -> [BrowserProfile] {
         list.filter { !$0.bundleID.lowercased().contains("chrome.for.testing") }.map { b in
             guard b.detail.contains("@") else { return b }
             return BrowserProfile(id: b.id, bundleID: b.bundleID, appURL: b.appURL, appName: b.appName, profileName: b.profileName,
-                                  profileDir: b.profileDir, detail: "you@example.com", engine: b.engine, addedByUser: b.addedByUser)
+                                  profileDir: b.profileDir, detail: "you@example.com", engine: b.engine, addedByUser: b.addedByUser,
+                                  offByDefault: b.offByDefault)
         }
     }
 
+    /// Number key in the picker, or nil when hidden or past 9.
     func numberKey(for b: BrowserProfile) -> String? {
         guard let i = visibleBrowsers.firstIndex(where: { $0.id == b.id }), i < 9 else { return nil }
         return String(i + 1)
@@ -158,11 +159,16 @@ final class Store: ObservableObject {
         prefs.order = list.map(\.id)
     }
 
-    var visibleBrowsers: [BrowserProfile] { browsers.filter { !prefs.hidden.contains($0.id) } }
+    var visibleBrowsers: [BrowserProfile] { browsers.filter(isVisible) }
 
-    func isVisible(_ b: BrowserProfile) -> Bool { !prefs.hidden.contains(b.id) }
+    func isVisible(_ b: BrowserProfile) -> Bool {
+        !prefs.hidden.contains(b.id) && (!b.offByDefault || prefs.shown.contains(b.id))
+    }
 
-    func setVisible(_ b: BrowserProfile, _ on: Bool) { set(b.id, in: \.hidden, present: !on) }
+    func setVisible(_ b: BrowserProfile, _ on: Bool) {
+        set(b.id, in: \.hidden, present: !on)
+        if b.offByDefault { set(b.id, in: \.shown, present: on) }
+    }
 
     func browser(id: String) -> BrowserProfile? { browsers.first { $0.id == id } }
 

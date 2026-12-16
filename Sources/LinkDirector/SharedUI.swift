@@ -59,7 +59,7 @@ struct KeyChip: View {
     }
 }
 
-/// "1–4 open" in the picker's footer.
+/// "1-4 open" in the picker's footer.
 struct KeyHint: View {
     let key: String
     let label: String

@@ -17,6 +17,10 @@ enum BrowserFinder {
         "com.vivaldi.Vivaldi": "Vivaldi",
         "org.chromium.Chromium": "Chromium",
     ]
+    /// Nightly, testing and developer builds: found, but left out of the picker until turned on.
+    static let offByDefault: Set<String> = [
+        "org.mozilla.nightly", "com.brave.Browser.nightly", "com.google.chrome.for.testing", "org.chromium.Chromium",
+    ]
     static let firefoxIDs: Set<String> = ["org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"]
     static let preferredOrder = [
         "com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox", "company.thebrowser.Browser",
@@ -80,16 +84,20 @@ enum BrowserFinder {
             case .firefox: profiles = firefoxProfiles()
             default: profiles = []
             }
+            let appOff = offByDefault.contains(id)
             if profiles.count > 1 {
                 result += profiles.map { p in
                     BrowserProfile(id: "\(id)#\(p.dir)", bundleID: id, appURL: url, appName: name, profileName: p.name,
-                                   profileDir: p.dir, detail: p.detail, engine: engine, addedByUser: added.contains(id))
+                                   profileDir: p.dir, detail: p.detail, engine: engine, addedByUser: added.contains(id),
+                                   offByDefault: appOff || isSpareDefault(p))
                 }
             } else {
                 // One profile: the app itself. Chromium's single profile still names its account.
-                let detail = engine == .chromium ? profiles.first?.detail ?? "" : ""
+                let account = profiles.first?.detail ?? ""
+                let detail = engine == .chromium && account.contains("@") ? account : ""
                 result.append(BrowserProfile(id: id, bundleID: id, appURL: url, appName: name, profileName: nil,
-                                             profileDir: nil, detail: detail, engine: engine, addedByUser: added.contains(id)))
+                                             profileDir: nil, detail: detail, engine: engine, addedByUser: added.contains(id),
+                                             offByDefault: appOff))
             }
         }
 
@@ -100,6 +108,12 @@ enum BrowserFinder {
             if a.element.appName != b.element.appName { return a.element.appName < b.element.appName }
             return a.offset < b.offset
         }.map(\.element)
+    }
+
+    /// The profile a browser makes on first launch, when other profiles exist and it isn't signed in:
+    /// Chromium's "Default" folder, or Firefox's "default" profile.
+    static func isSpareDefault(_ p: FoundProfile) -> Bool {
+        p.dir.lowercased() == "default" && !p.detail.contains("@")
     }
 
     /// A browser profile as read from the browser's own files.
@@ -160,6 +174,50 @@ enum BrowserFinder {
     }
 }
 
+/// Chromium's own handoff between copies of itself: the running browser listens on `SingletonSocket`
+/// in its data folder for "START\0<folder>\0<argv…>" and replies "ACK".
+enum ChromiumHandoff {
+    static func send(_ argv: [String], dataDir: URL) -> Bool {
+        let link = dataDir.appendingPathComponent("SingletonSocket").path
+        let path = (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) ?? link
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var on: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        var wait = timeval(tv_sec: 3, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+
+        var addr = sockaddr_un()
+        let bytes = Array(path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: addr.sun_path) else { return false }
+        addr.sun_family = sa_family_t(AF_UNIX)
+        addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        withUnsafeMutableBytes(of: &addr.sun_path) { $0.copyBytes(from: bytes + [0]) }
+        let connected = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        guard connected == 0 else { return false }
+
+        var message = Data("START".utf8)
+        for part in [FileManager.default.currentDirectoryPath] + argv {
+            message.append(0)
+            message.append(contentsOf: part.utf8)
+        }
+        var sent = 0
+        while sent < message.count {
+            let n = message.withUnsafeBytes { write(fd, $0.baseAddress! + sent, message.count - sent) }
+            guard n > 0 else { return false }
+            sent += n
+        }
+        shutdown(fd, SHUT_WR)
+        var reply = [UInt8](repeating: 0, count: 16)
+        let n = read(fd, &reply, reply.count)
+        return n >= 3 && reply[0..<3].elementsEqual("ACK".utf8)
+    }
+}
+
 enum Opener {
     static func open(_ url: URL, in browser: BrowserProfile, privately: Bool = false, newWindow: Bool = false) {
         if privately && browser.engine == .arc {
@@ -178,16 +236,42 @@ enum Opener {
             break
         }
 
+        if args.isEmpty {
+            launch(url, browser: browser, args: [])
+            return
+        }
+        // A running Chromium browser takes the link and profile straight from us, as it would from a
+        // second copy of itself. Starting a second copy instead shows another icon in the Dock.
+        if browser.engine == .chromium, let folder = BrowserFinder.chromiumData[browser.bundleID],
+           let running = NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).first {
+            let dataDir = BrowserFinder.supportDir.appendingPathComponent(folder)
+            let program = Bundle(url: browser.appURL)?.executableURL?.path ?? browser.appURL.path
+            let argv = [program] + args + [url.absoluteString]
+            handoffQueue.async {
+                let handedOff = ChromiumHandoff.send(argv, dataDir: dataDir)
+                DispatchQueue.main.async {
+                    if handedOff { running.activate(options: []) } else { launch(url, browser: browser, args: args) }
+                }
+            }
+            return
+        }
+        launch(url, browser: browser, args: args)
+    }
+
+    private static let handoffQueue = DispatchQueue(label: "app.linkdirector.handoff")
+
+    private static func launch(_ url: URL, browser: BrowserProfile, args: [String]) {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         if args.isEmpty {
             NSWorkspace.shared.open([url], withApplicationAt: browser.appURL, configuration: config)
-        } else {
-            // Like `open -n --args`: the new process passes the link and profile to the running browser.
-            config.createsNewApplicationInstance = true
-            config.arguments = args + [url.absoluteString]
-            NSWorkspace.shared.openApplication(at: browser.appURL, configuration: config)
+            return
         }
+        // Launch arguments only reach a browser that isn't running yet. When it is running, this is
+        // like `open -n --args`: a second copy passes the link and profile on, then quits.
+        config.createsNewApplicationInstance = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == browser.bundleID }
+        config.arguments = args + [url.absoluteString]
+        NSWorkspace.shared.openApplication(at: browser.appURL, configuration: config)
     }
 
     private static let scriptQueue = DispatchQueue(label: "app.linkdirector.applescript")

@@ -15,13 +15,15 @@ struct BrowserProfile: Identifiable, Hashable {
     let detail: String          // e.g. the profile's account email
     let engine: BrowserEngine
     var addedByUser = false
+    /// Nightly and testing builds, and a spare default profile: left out of the picker until turned on.
+    var offByDefault = false
 
     /// "Chrome" rather than "Google Chrome", as the picker shows it.
     var shortName: String {
         appName.replacingOccurrences(of: "Google ", with: "").replacingOccurrences(of: "Microsoft ", with: "")
             .replacingOccurrences(of: " Browser", with: "")
     }
-    var displayName: String { profileName.map { "\(shortName) — \($0)" } ?? shortName }
+    var displayName: String { profileName.map { "\(shortName) · \($0)" } ?? shortName }
     /// Arc has no launch option for this, but opens incognito windows through AppleScript.
     var supportsPrivate: Bool { engine == .chromium || engine == .firefox || engine == .arc }
     var supportsNewWindow: Bool { engine == .chromium || engine == .firefox }
@@ -211,6 +213,8 @@ struct Prefs: Codable {
     var selectFirst: SelectFirst = .lastUsed
     var autoOpenDelay = 0
     var hidden: [String] = []
+    /// Browsers that are off by default but turned on in Settings.
+    var shown: [String] = []
     var order: [String] = []
     var labels: [String: String] = [:]
     var newWindow: [String] = []
@@ -226,6 +230,11 @@ struct Prefs: Codable {
     var lastUsed: [String: String] = [:]
     var previousDefault: String?
     var onboarded = false
+    var checkForUpdates = true
+    var lastUpdateCheck: Date?
+    var latestRelease: Release?
+    /// The newest version a notice has already announced.
+    var notifiedVersion: String?
 
     init() {}
 
@@ -246,6 +255,7 @@ struct Prefs: Codable {
         selectFirst = v(.selectFirst, SelectFirst.lastUsed)
         autoOpenDelay = v(.autoOpenDelay, 0)
         hidden = v(.hidden, [])
+        shown = v(.shown, [])
         order = v(.order, [])
         labels = v(.labels, [:])
         newWindow = v(.newWindow, [])
@@ -261,5 +271,9 @@ struct Prefs: Codable {
         lastUsed = v(.lastUsed, [:])
         previousDefault = o(.previousDefault)
         onboarded = v(.onboarded, false)
+        checkForUpdates = v(.checkForUpdates, true)
+        lastUpdateCheck = o(.lastUpdateCheck)
+        latestRelease = o(.latestRelease)
+        notifiedVersion = o(.notifiedVersion)
     }
 }

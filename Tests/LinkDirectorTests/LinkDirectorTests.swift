@@ -132,7 +132,7 @@ final class PickerModelTests: XCTestCase {
     func testAppIsZeroAndBrowsersCountFromOne() {
         let m = model([option("Slack", app: true), option("Chrome"), option("Safari")])
         XCTAssertEqual(m.rows.map(\.key), ["0", "1", "2"])
-        XCTAssertEqual(m.keyRange, "0–2")
+        XCTAssertEqual(m.keyRange, "0-2")
     }
 
     func testLastUsedBeatsTheApp() {
@@ -185,5 +185,100 @@ final class PickerModelTests: XCTestCase {
         m.query = "abc"
         m.deleteBackward(.all)
         XCTAssertEqual(m.query, "")
+    }
+}
+
+final class BrowserListTests: XCTestCase {
+    private func profile(_ dir: String, _ detail: String) -> BrowserFinder.FoundProfile {
+        BrowserFinder.FoundProfile(dir: dir, name: dir, detail: detail)
+    }
+
+    func testUnusedDefaultProfileIsOffByDefault() {
+        XCTAssertTrue(BrowserFinder.isSpareDefault(profile("Default", "Default")))
+        XCTAssertTrue(BrowserFinder.isSpareDefault(profile("default", "cp1jv0o7.default")))
+    }
+
+    func testSignedInDefaultProfileStaysOn() {
+        XCTAssertFalse(BrowserFinder.isSpareDefault(profile("Default", "someone@example.com")))
+        XCTAssertFalse(BrowserFinder.isSpareDefault(profile("Profile 1", "Profile 1")))
+        XCTAssertFalse(BrowserFinder.isSpareDefault(profile("default-default", "vxivpsga.default-default")))
+    }
+
+    func testNightlyAndTestingBuildsAreOffByDefault() {
+        for id in ["org.mozilla.nightly", "com.google.chrome.for.testing", "org.chromium.Chromium"] {
+            XCTAssertTrue(BrowserFinder.offByDefault.contains(id), id)
+        }
+        XCTAssertFalse(BrowserFinder.offByDefault.contains("com.google.Chrome"))
+    }
+}
+
+/// Plays the running browser: listens where Chromium does and checks what Link Director sends.
+final class ChromiumHandoffTests: XCTestCase {
+    func testSendsTheLinkAndProfileAndWaitsForACK() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ld-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("SingletonSocket").path
+
+        let server = socket(AF_UNIX, SOCK_STREAM, 0)
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        withUnsafeMutableBytes(of: &addr.sun_path) { $0.copyBytes(from: Array(path.utf8) + [0]) }
+        let bound = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(server, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        XCTAssertEqual(bound, 0)
+        listen(server, 1)
+        defer { close(server) }
+
+        var received = Data()
+        let done = expectation(description: "browser got the message")
+        DispatchQueue.global().async {
+            let client = accept(server, nil, nil)
+            var buf = [UInt8](repeating: 0, count: 4096)
+            while true {
+                let n = read(client, &buf, buf.count)
+                if n <= 0 { break }
+                received.append(contentsOf: buf[0..<n])
+            }
+            _ = "ACK".withCString { write(client, $0, 3) }
+            close(client)
+            done.fulfill()
+        }
+
+        let argv = ["/Applications/Chrome.app/Contents/MacOS/Chrome", "--profile-directory=Profile 1", "https://a.com/x"]
+        XCTAssertTrue(ChromiumHandoff.send(argv, dataDir: dir))
+        wait(for: [done], timeout: 5)
+        let parts = received.split(separator: 0, omittingEmptySubsequences: false).map { String(decoding: $0, as: UTF8.self) }
+        XCTAssertEqual(parts.first, "START")
+        XCTAssertEqual(Array(parts.dropFirst(2)), argv)
+    }
+
+    func testFailsWhenNoBrowserIsListening() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ld-none-\(UUID().uuidString.prefix(8))")
+        XCTAssertFalse(ChromiumHandoff.send(["x", "https://a.com"], dataDir: dir))
+    }
+}
+
+final class UpdaterTests: XCTestCase {
+    func testComparesVersionsByNumber() {
+        XCTAssertTrue(Updater.isNewer("0.2.0", than: "0.1.0"))
+        XCTAssertTrue(Updater.isNewer("v0.10.0", than: "0.9.1"))
+        XCTAssertTrue(Updater.isNewer("1.0", than: "0.9.9"))
+        XCTAssertFalse(Updater.isNewer("0.1.0", than: "0.1.0"))
+        XCTAssertFalse(Updater.isNewer("0.1", than: "0.1.0"))
+        XCTAssertFalse(Updater.isNewer("0.1.0", than: "0.2.0"))
+    }
+
+    func testReadsGitHubsLatestRelease() {
+        let json = #"{"tag_name":"v0.2.0","html_url":"https://github.com/ItsMrAkhil/link-director/releases/tag/v0.2.0","draft":false,"prerelease":false}"#
+        let r = Updater.parse(Data(json.utf8))
+        XCTAssertEqual(r?.version, "0.2.0")
+        XCTAssertEqual(r?.url.absoluteString, "https://github.com/ItsMrAkhil/link-director/releases/tag/v0.2.0")
+    }
+
+    func testIgnoresPrereleasesAndJunk() {
+        XCTAssertNil(Updater.parse(Data(#"{"tag_name":"v0.3.0","prerelease":true}"#.utf8)))
+        XCTAssertNil(Updater.parse(Data(#"{"message":"Not Found"}"#.utf8)))
     }
 }

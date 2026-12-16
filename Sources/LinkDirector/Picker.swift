@@ -45,7 +45,7 @@ final class PickerModel: ObservableObject {
         self.options = options
     }
 
-    /// Filtered rows. The app keeps key 0; browsers are numbered 1–9 in the order shown.
+    /// Filtered rows. The app keeps key 0; browsers are numbered 1 to 9 in the order shown.
     var rows: [Row] {
         let list = query.isEmpty ? options : options.filter {
             $0.title.localizedCaseInsensitiveContains(query) || $0.subtitle.localizedCaseInsensitiveContains(query)
@@ -80,7 +80,7 @@ final class PickerModel: ObservableObject {
     var keyRange: String {
         let keys = rows.compactMap(\.key)
         guard let first = keys.first, let last = keys.last else { return "" }
-        return first == last ? first : "\(first)–\(last)"
+        return first == last ? first : "\(first)-\(last)"
     }
 
     var anyPrivate: Bool { options.contains { $0.canBePrivate } }
@@ -141,7 +141,7 @@ final class PickerWindow: NSObject {
             switch b.engine {
             case .safari: sub = "Single profile"
             case .arc: sub = "Current space"
-            default: sub = b.detail.isEmpty ? "Default" : b.detail
+            default: sub = b.detail.isEmpty ? "One profile" : b.detail
             }
             options.append(PickerOption(id: b.id, target: .browser(b), title: store.name(for: b), subtitle: sub,
                                         icon: b.icon, badge: store.badge(for: b), badgeColor: store.badgeColor(for: b),
