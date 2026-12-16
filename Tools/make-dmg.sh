@@ -1,6 +1,7 @@
 #!/bin/bash
 # Packs "build/Link Director.app" into a disk image with a laid-out window: the app on the left,
-# Applications on the right, and an arrow between them. The disk shows the app's icon.
+# Applications on the right, and an arrow between them. The disk shows the app icon with an
+# eject badge.
 #
 #   Tools/make-dmg.sh <version>     → build/Link-Director-<version>.dmg
 #
@@ -22,8 +23,9 @@ fi
 # The background at 1x and 2x, in one file so Retina screens get the sharp one.
 swift Tools/dmg-background.swift build/dmg-background
 tiffutil -cathidpicheck build/dmg-background.png build/dmg-background@2x.png -out build/dmg-background.tiff >/dev/null
+swift Tools/volume-icon.swift Resources/AppIcon.icns build/VolumeIcon.icns
 
 rm -f "$dmg"
-"$venv/bin/dmgbuild" -s Tools/dmg-settings.py -D app="$app" -D background=build/dmg-background.tiff \
+"$venv/bin/dmgbuild" -s Tools/dmg-settings.py -D app="$app" -D background=build/dmg-background.tiff -D icon=build/VolumeIcon.icns \
     "Link Director" "$dmg" >/dev/null
 echo "$dmg"

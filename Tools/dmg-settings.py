@@ -1,5 +1,5 @@
 # Layout of the .dmg window, for dmgbuild (https://github.com/dmgbuild/dmgbuild).
-# Tools/make-dmg.sh passes app= and background= with -D.
+# Tools/make-dmg.sh passes app=, background= and icon= with -D.
 import os
 
 app = defines["app"]
@@ -11,8 +11,8 @@ filesystem = "HFS+"
 
 files = [app]
 symlinks = {"Applications": "/Applications"}
-# The disk shows the app's own icon in Finder and on the desktop.
-icon = os.path.join(app, "Contents/Resources/AppIcon.icns")
+# The disk's icon in Finder and on the desktop: the app icon with an eject badge.
+icon = defines["icon"]
 
 background = defines["background"]
 # The window is 28 points taller than the background, for its title bar.

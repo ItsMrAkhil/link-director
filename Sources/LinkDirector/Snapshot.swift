@@ -84,6 +84,18 @@ enum Snapshot {
                  look: look, background: true, to: dir.appendingPathComponent("notice-update-\(name).png"))
             store.prefs.latestRelease = latest
         }
+        // The menu bar icon at real size and 2x, black as a template image draws it.
+        let glyph = Glyph.menuBar()
+        for scale in [1, 2] {
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 18 * scale, pixelsHigh: 18 * scale, bitsPerSample: 8,
+                                       samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                       bytesPerRow: 0, bitsPerPixel: 0)!
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            glyph.draw(in: NSRect(x: 0, y: 0, width: 18 * scale, height: 18 * scale))
+            NSGraphicsContext.restoreGraphicsState()
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-icon@\(scale)x.png"))
+        }
         print("Saved snapshots to \(dir.path)")
     }
 

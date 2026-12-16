@@ -114,35 +114,71 @@ enum MainMenu {
 }
 
 enum Glyph {
-    /// The menu bar symbol: two windows and a megaphone, drawn as a template image.
+    /// The menu bar symbol: a megaphone with two sound waves over a chain link, as on the app icon.
+    /// Drawn as a template image in an 18-point square, y up.
     static func menuBar() -> NSImage {
-        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
-            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            ctx.scaleBy(x: 0.9, y: 0.9)
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.set()
-
-            ctx.saveGState()
-            ctx.translateBy(x: 7.5, y: 11)
-            ctx.rotate(by: -8 * .pi / 180)
-            ctx.translateBy(x: -7.5, y: -11)
-            let back = NSBezierPath(roundedRect: NSRect(x: 2, y: 6, width: 11, height: 10), xRadius: 2, yRadius: 2)
-            back.lineWidth = 1.5
-            back.stroke()
-            ctx.restoreGState()
-
-            NSBezierPath(roundedRect: NSRect(x: 5, y: 8, width: 11, height: 9.5), xRadius: 2, yRadius: 2).fill()
-
-            let mega = NSBezierPath()
-            mega.move(to: NSPoint(x: 13, y: 3.8))
-            mega.line(to: NSPoint(x: 17.6, y: 1.8))
-            mega.line(to: NSPoint(x: 17.6, y: 7.8))
-            mega.line(to: NSPoint(x: 13, y: 5.8))
-            mega.close()
-            mega.fill()
+            chain(center: NSPoint(x: 9, y: 4.3), length: 7.4, width: 4.1, apart: 6.2, line: 1.6)
+            megaphone(origin: NSPoint(x: 2.6, y: 12), size: 7.6, angle: 10)
+            waves(from: NSPoint(x: 10, y: 13.3), size: 6.2, angle: 10, line: 1.4)
             return true
         }
         img.isTemplate = true
         return img
+    }
+
+    /// Two side-by-side links that overlap, each a stroked capsule.
+    private static func chain(center c: NSPoint, length: CGFloat, width: CGFloat, apart: CGFloat, line: CGFloat) {
+        for sign in [-1.0, 1.0] as [CGFloat] {
+            let link = NSBezierPath(roundedRect: NSRect(x: c.x + sign * apart / 2 - length / 2, y: c.y - width / 2,
+                                                        width: length, height: width),
+                                    xRadius: width / 2, yRadius: width / 2)
+            link.lineWidth = line
+            link.stroke()
+        }
+    }
+
+    /// A rounded megaphone pointing along +x from `o`, `u` long, turned by `angle` degrees.
+    private static func megaphone(origin o: NSPoint, size u: CGFloat, angle: CGFloat) {
+        let body = NSBezierPath()
+        body.move(to: NSPoint(x: 0.04 * u, y: 0.15 * u))
+        body.line(to: NSPoint(x: 0.26 * u, y: 0.15 * u))
+        body.line(to: NSPoint(x: 0.9 * u, y: 0.42 * u))
+        body.curve(to: NSPoint(x: 0.9 * u, y: -0.42 * u),
+                   controlPoint1: NSPoint(x: 1.02 * u, y: 0.16 * u), controlPoint2: NSPoint(x: 1.02 * u, y: -0.16 * u))
+        body.line(to: NSPoint(x: 0.26 * u, y: -0.15 * u))
+        body.line(to: NSPoint(x: 0.04 * u, y: -0.15 * u))
+        body.close()
+        let handle = NSBezierPath()
+        handle.move(to: NSPoint(x: 0.3 * u, y: -0.2 * u))
+        handle.line(to: NSPoint(x: 0.36 * u, y: -0.44 * u))
+        var t = AffineTransform(translationByX: o.x, byY: o.y)
+        t.rotate(byDegrees: angle)
+        body.transform(using: t)
+        handle.transform(using: t)
+        // Filled, with a thin stroke of the same colour to round off every corner.
+        body.lineJoinStyle = .round
+        body.lineWidth = 0.9
+        body.fill()
+        body.stroke()
+        handle.lineWidth = max(1.5, 0.14 * u)
+        handle.lineCapStyle = .round
+        handle.stroke()
+    }
+
+    /// Two arcs in front of the megaphone's mouth.
+    private static func waves(from o: NSPoint, size u: CGFloat, angle: CGFloat, line: CGFloat) {
+        for i in 0..<2 {
+            let w = NSBezierPath()
+            w.appendArc(withCenter: .zero, radius: u * (0.32 + 0.28 * CGFloat(i)), startAngle: -38, endAngle: 38)
+            var t = AffineTransform(translationByX: o.x, byY: o.y)
+            t.rotate(byDegrees: angle)
+            w.transform(using: t)
+            w.lineWidth = line
+            w.lineCapStyle = .round
+            w.stroke()
+        }
     }
 }
 
