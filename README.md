@@ -3,6 +3,28 @@
 A macOS menu bar app that becomes your default browser and asks where each link should open:
 an app at key 0 (Figma, Zoom, Notion, Slack…), then every browser and profile at keys 1–9.
 
+<p align="center">
+  <img src="docs/screenshots/picker.png" width="420" alt="The picker: a Figma link from Slack, with the Figma app as option 0 and four browsers below">
+  <img src="docs/screenshots/menu.png" width="320" alt="The menu bar menu: recent links, reopen in another browser, pause the picker">
+</p>
+
+## Install
+
+Download the `.dmg` from the [latest release](https://github.com/ItsMrAkhil/link-director/releases/latest),
+open it and drag **Link Director** onto **Applications**. It isn't signed with an Apple Developer ID, so
+the first time you open it macOS stops it: open **System Settings → Privacy & Security** and click
+**Open Anyway**. Then make it your default browser from its menu bar menu.
+
+## Screenshots
+
+**Apps:** links that open straight in Figma, Zoom, Notion, Slack and more.
+
+<img src="docs/screenshots/apps.png" width="760" alt="Settings, Apps: which links open in which app">
+
+**Browsers:** order, names and options for each browser and profile.
+
+<img src="docs/screenshots/browsers.png" width="760" alt="Settings, Browsers: order, names and options for each browser">
+
 ## Build and run
 
 ```bash
