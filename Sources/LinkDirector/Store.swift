@@ -48,7 +48,8 @@ final class Store: ObservableObject {
 
     func refreshBrowsers() {
         AppIcon.reset()
-        let found = BrowserFinder.find(extra: prefs.extraApps)
+        var found = BrowserFinder.find(extra: prefs.extraApps)
+        if ProcessInfo.processInfo.environment["LINKDIRECTOR_DEMO"] != nil { found = Self.demo(found) }
         // Keep the number keys people know: once there is a list, newcomers go to the end.
         if prefs.order.isEmpty, !browsers.isEmpty, Set(found.map(\.id)) != Set(browsers.map(\.id)) {
             prefs.order = browsers.map(\.id)
@@ -117,6 +118,15 @@ final class Store: ObservableObject {
     }
 
     /// Number key in the picker, or nil when hidden or past 9.
+    /// `LINKDIRECTOR_DEMO=1`, for screenshots: sample account emails, and no Chrome for Testing.
+    private static func demo(_ list: [BrowserProfile]) -> [BrowserProfile] {
+        list.filter { !$0.bundleID.lowercased().contains("chrome.for.testing") }.map { b in
+            guard b.detail.contains("@") else { return b }
+            return BrowserProfile(id: b.id, bundleID: b.bundleID, appURL: b.appURL, appName: b.appName, profileName: b.profileName,
+                                  profileDir: b.profileDir, detail: "you@example.com", engine: b.engine, addedByUser: b.addedByUser)
+        }
+    }
+
     func numberKey(for b: BrowserProfile) -> String? {
         guard let i = visibleBrowsers.firstIndex(where: { $0.id == b.id }), i < 9 else { return nil }
         return String(i + 1)
