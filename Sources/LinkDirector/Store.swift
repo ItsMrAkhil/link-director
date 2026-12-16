@@ -1,0 +1,283 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+final class Store: ObservableObject {
+    static let shared = Store()
+
+    @Published var prefs: Prefs {
+        didSet {
+            save()
+            if prefs.appearance != oldValue.appearance { applyAppearance() }
+            if prefs.order != oldValue.order { sortBrowsers() }
+        }
+    }
+    @Published private(set) var browsers: [BrowserProfile] = []
+    var recent: [RecentLink] { prefs.recent }
+    @Published private(set) var isDefaultBrowser = false
+
+    let catalog = AppCatalog.all
+    private let fileURL: URL
+
+    init() {
+        let dir = BrowserFinder.supportDir.appendingPathComponent("Link Director", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // LINKDIRECTOR_SETTINGS points at another settings file, for testing.
+        fileURL = ProcessInfo.processInfo.environment["LINKDIRECTOR_SETTINGS"].map { URL(fileURLWithPath: $0) }
+            ?? dir.appendingPathComponent("settings.json")
+        if let data = try? Data(contentsOf: fileURL), let p = try? JSONDecoder().decode(Prefs.self, from: data) {
+            prefs = p
+        } else {
+            prefs = Prefs()
+        }
+        refreshBrowsers()
+        refreshDefault()
+    }
+
+    private func save() {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        do {
+            try enc.encode(prefs).write(to: fileURL, options: .atomic)
+        } catch {
+            NSLog("Link Director: couldn’t save settings: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: Browsers
+
+    func refreshBrowsers() {
+        AppIcon.reset()
+        let found = BrowserFinder.find(extra: prefs.extraApps)
+        // Keep the number keys people know: once there is a list, newcomers go to the end.
+        if prefs.order.isEmpty, !browsers.isEmpty, Set(found.map(\.id)) != Set(browsers.map(\.id)) {
+            prefs.order = browsers.map(\.id)
+        }
+        let list = sorted(found)
+        // Publishing redraws every open window; skip it when nothing changed.
+        if list != browsers { browsers = list }
+    }
+
+    private var rescanTimer: Timer?
+
+    /// Finds browsers installed or removed, and profiles added, while Link Director runs.
+    func startWatchingBrowsers() {
+        rescanTimer?.invalidate()
+        rescanTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            guard !PickerWindow.shared.isShowing else { return }
+            self?.refreshBrowsers()
+        }
+        rescanTimer?.tolerance = 15
+    }
+
+    func addBrowser(at url: URL) {
+        guard !prefs.extraApps.contains(url.path) else { return }
+        prefs.extraApps.append(url.path)
+        refreshBrowsers()
+    }
+
+    func removeBrowser(_ b: BrowserProfile) {
+        prefs.extraApps.removeAll { $0 == b.appURL.path }
+        refreshBrowsers()
+    }
+
+    /// The name shown in the picker. For a profile, the label replaces the profile's name.
+    func label(for b: BrowserProfile) -> String { prefs.labels[b.id] ?? b.profileName ?? b.shortName }
+
+    func setLabel(_ text: String, for b: BrowserProfile) {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        let new: String? = (t.isEmpty || t == (b.profileName ?? b.shortName)) ? nil : t
+        if prefs.labels[b.id] != new { prefs.labels[b.id] = new }
+    }
+
+    func name(for b: BrowserProfile) -> String {
+        b.profileName == nil ? label(for: b) : "\(b.shortName) — \(label(for: b))"
+    }
+
+    /// The badge letter on the browser icon, for profiles.
+    func badge(for b: BrowserProfile) -> String? {
+        guard b.profileName != nil else { return nil }
+        return label(for: b).first.map { String($0).uppercased() }
+    }
+
+    func badgeIndex(for b: BrowserProfile) -> Int { prefs.badgeColors[b.id] ?? BadgeColor.index(for: b.id) }
+    func badgeColor(for b: BrowserProfile) -> Color { BadgeColor.palette[badgeIndex(for: b)] }
+
+    func opensNewWindow(_ b: BrowserProfile) -> Bool { b.supportsNewWindow && prefs.newWindow.contains(b.id) }
+    func setOpensNewWindow(_ on: Bool, for b: BrowserProfile) { set(b.id, in: \.newWindow, present: on) }
+
+    func optionOpensPrivate(_ b: BrowserProfile) -> Bool { b.supportsPrivate && !prefs.noPrivate.contains(b.id) }
+    func setOptionOpensPrivate(_ on: Bool, for b: BrowserProfile) { set(b.id, in: \.noPrivate, present: !on) }
+
+    /// Adds or removes an ID in one of the per-browser lists, saving once.
+    private func set(_ id: String, in list: WritableKeyPath<Prefs, [String]>, present: Bool) {
+        var ids = prefs[keyPath: list].filter { $0 != id }
+        if present { ids.append(id) }
+        if ids != prefs[keyPath: list] { prefs[keyPath: list] = ids }
+    }
+
+    /// Number key in the picker, or nil when hidden or past 9.
+    func numberKey(for b: BrowserProfile) -> String? {
+        guard let i = visibleBrowsers.firstIndex(where: { $0.id == b.id }), i < 9 else { return nil }
+        return String(i + 1)
+    }
+
+    private func sortBrowsers() {
+        let list = sorted(browsers)
+        if list != browsers { browsers = list }
+    }
+
+    /// In the order set in Settings; browsers not placed yet keep the order they were found in, after the rest.
+    private func sorted(_ list: [BrowserProfile]) -> [BrowserProfile] {
+        guard !prefs.order.isEmpty else { return list }
+        let pos = Dictionary(prefs.order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return list.enumerated().sorted { a, b in
+            switch (pos[a.element.id], pos[b.element.id]) {
+            case let (x?, y?): return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return a.offset < b.offset
+            }
+        }.map(\.element)
+    }
+
+    func moveBrowsers(from: IndexSet, to: Int) {
+        var list = browsers
+        list.move(fromOffsets: from, toOffset: to)
+        browsers = list
+        prefs.order = list.map(\.id)
+    }
+
+    var visibleBrowsers: [BrowserProfile] { browsers.filter { !prefs.hidden.contains($0.id) } }
+
+    func isVisible(_ b: BrowserProfile) -> Bool { !prefs.hidden.contains(b.id) }
+
+    func setVisible(_ b: BrowserProfile, _ on: Bool) { set(b.id, in: \.hidden, present: !on) }
+
+    func browser(id: String) -> BrowserProfile? { browsers.first { $0.id == id } }
+
+    /// Where links go when the picker is off or paused: browser 1.
+    var fallback: BrowserProfile? { prefs.fallbackID.flatMap(browser(id:)) ?? visibleBrowsers.first ?? browsers.first }
+
+    /// The icon for whatever a recent link opened in.
+    func icon(forOptionID id: String) -> NSImage? {
+        if let app = allApps.first(where: { $0.optionID == id }) { return appIcon(for: app) }
+        return browser(id: id)?.icon
+    }
+
+    // MARK: Picker on/off
+
+    var isPaused: Bool { (prefs.pausedUntil ?? .distantPast) > Date() }
+    var pickerActive: Bool { prefs.askEnabled && !isPaused }
+
+    func pause(for seconds: TimeInterval) { prefs.pausedUntil = Date().addingTimeInterval(seconds) }
+
+    /// "Until tomorrow" means tomorrow at 9:00 in the morning.
+    func pauseUntilTomorrow() {
+        let cal = Calendar.current
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date()))!
+        prefs.pausedUntil = cal.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow)
+    }
+
+    /// "3:45 PM", "tomorrow 9:00 AM" or "Fri 9:00 AM".
+    var pausedUntilText: String {
+        guard let until = prefs.pausedUntil else { return "" }
+        let time = until.formatted(date: .omitted, time: .shortened)
+        let cal = Calendar.current
+        if cal.isDateInToday(until) { return time }
+        if cal.isDateInTomorrow(until) { return "tomorrow \(time)" }
+        return until.formatted(.dateTime.weekday(.abbreviated)) + " " + time
+    }
+    func resume() { prefs.pausedUntil = nil; prefs.askEnabled = true }
+
+    /// The menu bar switch: on resumes the picker, off turns it off until switched back on.
+    func setPickerActive(_ on: Bool) {
+        if on { resume(); return }
+        prefs.askEnabled = false
+        prefs.pausedUntil = nil
+    }
+
+    // MARK: Apps
+
+    var allApps: [AppEntry] { catalog + prefs.customApps.map(AppEntry.custom) }
+    func app(id: String) -> AppEntry? { allApps.first { $0.id == id } }
+
+    /// An app's own setting, or nil when it follows the default.
+    func ownMode(for app: AppEntry) -> AppMode? { prefs.appModes[app.id] ?? (app.defaultMode == .auto ? .auto : nil) }
+    func mode(for app: AppEntry) -> AppMode { ownMode(for: app) ?? prefs.defaultAppMode }
+    func setMode(_ m: AppMode?, for app: AppEntry) { prefs.appModes[app.id] = m }
+
+    func removeCustomApp(_ app: AppEntry) {
+        prefs.customApps.removeAll { "custom:\($0.id)" == app.id }
+        prefs.appModes[app.id] = nil
+    }
+
+    func appURL(for app: AppEntry) -> URL? {
+        app.bundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first
+    }
+
+    /// The installed app's own icon, or nil when it isn't installed.
+    func appIcon(for app: AppEntry) -> NSImage? { appURL(for: app).map(AppIcon.of) }
+
+    /// The installed app that can open this link, if any.
+    func appTarget(for url: URL) -> (entry: AppEntry, target: Target)? {
+        for app in allApps {
+            guard let openURL = app.transform(url), let appURL = appURL(for: app) else { continue }
+            return (app, .app(app, appURL: appURL, openURL: openURL))
+        }
+        return nil
+    }
+
+    func target(for rule: Rule, url: URL) -> Target? {
+        switch rule.kind {
+        case .browser:
+            return browser(id: rule.targetID).map(Target.browser)
+        case .app:
+            guard let app = app(id: rule.targetID), let appURL = appURL(for: app) else { return nil }
+            return .app(app, appURL: appURL, openURL: app.transform(url) ?? url)
+        case .ask:
+            return nil
+        }
+    }
+
+    func targetName(for rule: Rule) -> String {
+        switch rule.kind {
+        case .ask: return browser(id: rule.targetID).map { "Ask, with \(name(for: $0)) selected" } ?? "Show the picker"
+        case .browser: return browser(id: rule.targetID).map(name(for:)) ?? "Missing browser"
+        case .app: return app(id: rule.targetID).map { "\($0.name) app" } ?? "Missing app"
+        }
+    }
+
+    // MARK: Recent links, default browser, appearance, login
+
+    func addRecent(_ url: URL, openedIn: String, targetID: String, source: String?) {
+        var list = prefs.recent.filter { $0.url != url }
+        list.insert(RecentLink(url: url, openedIn: openedIn, targetID: targetID, source: source, date: Date()), at: 0)
+        prefs.recent = Array(list.prefix(5))
+    }
+
+    func refreshDefault() {
+        let now = DefaultBrowser.isDefault
+        if now != isDefaultBrowser { isDefaultBrowser = now }
+    }
+
+    func applyAppearance() {
+        switch prefs.appearance {
+        case .light: NSApp?.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
+        case .system: NSApp?.appearance = nil
+        }
+    }
+
+    var opensAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            do {
+                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                NSLog("Link Director: open at login failed: \(error.localizedDescription)")
+            }
+            objectWillChange.send()
+        }
+    }
+}
