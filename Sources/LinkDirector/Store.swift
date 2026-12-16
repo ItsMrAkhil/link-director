@@ -269,15 +269,38 @@ final class Store: ObservableObject {
         }
     }
 
+    /// On when the app is a login item, including while macOS waits for it to be allowed.
     var opensAtLogin: Bool {
-        get { SMAppService.mainApp.status == .enabled }
+        get { [.enabled, .requiresApproval].contains(SMAppService.mainApp.status) }
         set {
             do {
                 if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                loginItemError = nil
             } catch {
+                loginItemError = "macOS didn’t allow it: \(error.localizedDescription)"
                 NSLog("Link Director: open at login failed: \(error.localizedDescription)")
             }
             objectWillChange.send()
+        }
+    }
+
+    /// The last Open at login change that failed, shown under the switch.
+    var loginItemError: String?
+
+    /// Turned off in System Settings → General → Login Items: it won't open until allowed there.
+    var loginItemNeedsApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
+
+    func openLoginItemsSettings() { SMAppService.openSystemSettingsLoginItems() }
+}
+
+enum LoginItem {
+    static func describe(_ s: SMAppService.Status) -> String {
+        switch s {
+        case .enabled: return "on"
+        case .notRegistered: return "off"
+        case .requiresApproval: return "waiting for approval in System Settings → General → Login Items"
+        case .notFound: return "not found (the app isn't where macOS expects it)"
+        @unknown default: return "unknown"
         }
     }
 }

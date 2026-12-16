@@ -216,6 +216,7 @@ struct MenuRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { if enabled { action() } }
+        .pointerCursor(enabled)
     }
 }
 

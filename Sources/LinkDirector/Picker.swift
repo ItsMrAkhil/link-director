@@ -447,6 +447,7 @@ struct PickerView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .pointerCursor()
             .help("Close (esc)")
         }
         .padding(.leading, m.inset).padding(.trailing, m.inset - 6).padding(.vertical, m.headerPad)
@@ -468,6 +469,7 @@ struct PickerView: View {
                     .id(row.id)
                     .contentShape(Rectangle())
                     .onTapGesture { model.choose(index: row.index, privately: NSEvent.modifierFlags.contains(.option)) }
+                    .pointerCursor()
                     .onHover { inside in
                         if inside && model.selection != row.index { model.stopCountdown(); model.selection = row.index }
                     }
@@ -486,6 +488,7 @@ struct PickerView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { model.remember.toggle() }
+            .pointerCursor()
             HStack(spacing: m.footerPad + 2) {
                 KeyHint(key: model.keyRange, label: "open", fontSize: m.hintFont)
                 KeyHint(key: "↩", label: "open selected", fontSize: m.hintFont)
@@ -606,6 +609,7 @@ struct FilterField: View {
                 Image(systemName: "xmark.circle.fill").font(.system(size: fontSize - 1)).foregroundStyle(.tertiary)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onClear)
+                    .pointerCursor()
                     .help("Clear (⌘⌫)")
             }
         }

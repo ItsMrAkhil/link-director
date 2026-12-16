@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import Carbon.HIToolbox
 
 @main
@@ -11,6 +12,7 @@ enum LinkDirectorMain {
         // Checks for development, run from a terminal.
         if args.contains("--list") { CLI.list(); exit(0) }
         if args.contains("--check-sounds") { print(Sounds.describe()); exit(0) }
+        if let what = value(after: "--login-item") { CLI.loginItem(what); exit(0) }
         if let url = value(after: "--route") { CLI.route(url); exit(0) }
         if let dir = value(after: "--snapshot") { Snapshot.run(to: dir); exit(0) }
         if let png = value(after: "--window-shot") {
@@ -159,6 +161,22 @@ enum CLI {
             print("  \(a.name): \(installed ? "installed" : "not installed"), \(store.mode(for: a).label.lowercased())")
         }
         print("Default browser: \(DefaultBrowser.isDefault ? "Link Director" : "another app")")
+    }
+
+    /// `--login-item status|on|off`: what macOS has for Open at login, after turning it on or off.
+    static func loginItem(_ what: String) {
+        let service = SMAppService.mainApp
+        do {
+            switch what {
+            case "on": try service.register()
+            case "off": try service.unregister()
+            case "status": break
+            default: print("Use status, on or off"); return
+            }
+        } catch {
+            print("Failed: \(error.localizedDescription)")
+        }
+        print("Open at login: \(LoginItem.describe(service.status))")
     }
 
     static func route(_ text: String) {

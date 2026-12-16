@@ -133,6 +133,7 @@ struct SettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .pointerCursor()
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -388,8 +389,17 @@ struct GeneralPage: View {
 
     private var appSection: some View {
         SectionBox(title: "App") {
-            SettingRow(title: "Open at login") {
+            SettingRow(title: "Open at login", detail: store.loginItemError
+                       ?? (store.loginItemNeedsApproval ? "Turned off in System Settings, so it won’t open yet" : nil)) {
+                if store.loginItemNeedsApproval {
+                    PlainButton(title: "Allow…", height: 24) { store.openLoginItemsSettings() }
+                        .help("Opens System Settings → General → Login Items")
+                }
                 LDSwitch(isOn: Binding(get: { store.opensAtLogin }, set: { store.opensAtLogin = $0 }))
+            }
+            // Login items can be changed in System Settings: read them again when you come back.
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+                store.objectWillChange.send()
             }
             SettingRow(title: "Appearance") {
                 Seg(options: Appearance.allCases.map { ($0, $0.label) }, value: $store.prefs.appearance)
@@ -529,6 +539,7 @@ struct BrowsersPage: View {
         .hairline(.top, on ? T.accent : T.divider, hidden: first)
         .contentShape(Rectangle())
         .onTapGesture { selectedID = b.id }
+        .pointerCursor()
         .onDrag { dragging = b.id; selectedID = b.id; return NSItemProvider(object: b.id as NSString) }
         .onDrop(of: [.text], delegate: ReorderDrop(item: b.id, dragging: $dragging) { from, to in
             guard let f = store.browsers.firstIndex(where: { $0.id == from }),
@@ -607,6 +618,7 @@ struct BrowsersPage: View {
                         Toggle("Open a private window", isOn: Binding(
                             get: { store.optionOpensPrivate(b) }, set: { store.setOptionOpensPrivate($0, for: b) }))
                             .toggleStyle(.checkbox)
+                            .pointerCursor()
                             .disabled(!b.supportsPrivate)
                             .help(b.supportsPrivate ? "" : "\(b.shortName) can’t be asked for a private window")
                     }
@@ -621,6 +633,7 @@ struct BrowsersPage: View {
                                         .overlay(Circle().strokeBorder(T.accent, lineWidth: 2).padding(-4).opacity(on ? 1 : 0))
                                         .contentShape(Circle())
                                         .onTapGesture { store.prefs.badgeColors[b.id] = i }
+                                        .pointerCursor()
                                 }
                             }
                             .padding(.leading, 4)
@@ -742,6 +755,7 @@ struct AppsPage: View {
         .hairline(.top)
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { showMissing.toggle() } }
+        .pointerCursor()
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(showMissing ? "Hide apps that aren't installed" : "Show \(missing.count) apps that aren't installed")
     }
@@ -942,6 +956,7 @@ struct RulesPage: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { isNew = false; editing = r }
         .simultaneousGesture(TapGesture().onEnded { selected = r.id })
+        .pointerCursor()
         .onDrag { dragging = r.id; return NSItemProvider(object: r.id.uuidString as NSString) }
         .onDrop(of: [.text], delegate: ReorderDrop(item: r.id, dragging: $dragging) { from, to in
             guard let f = store.prefs.rules.firstIndex(where: { $0.id == from }),
@@ -1094,15 +1109,17 @@ struct RuleEditor: View {
                         store.prefs.rules.removeAll { $0.id == rule.id }
                         onCancel()
                     }
+                    .pointerCursor()
                 }
                 Spacer()
-                Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
+                Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction).pointerCursor()
                 Button(isNew ? "Add Rule" : "Save") {
                     rule.pattern = Rule.bare(rule.pattern)
                     onSave(rule)
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!valid)
+                .pointerCursor()
             }
         }
         .padding(20)

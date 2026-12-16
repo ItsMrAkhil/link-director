@@ -169,6 +169,7 @@ struct NoticeView: View {
                     .contentShape(Rectangle())
                     .onHover { actionHover = $0 }
                     .onTapGesture(perform: onAction)
+                    .pointerCursor()
             }
         }
         .padding(14)
@@ -185,6 +186,7 @@ struct NoticeView: View {
                 .offset(x: -6, y: -6)
                 .opacity(hover ? 1 : 0)
                 .onTapGesture(perform: onClose)
+                .pointerCursor(hover)
                 .help("Dismiss")
         }
         .padding(8)    // room for the close button outside the corner

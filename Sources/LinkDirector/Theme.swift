@@ -66,6 +66,35 @@ enum T {
     static let privateMode = c(0x6B4FC9, 0x6B4FC9)
 }
 
+/// The pointing-hand cursor over something clickable. Off while the control is disabled.
+struct PointerCursor: ViewModifier {
+    var on = true
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var pushed = false
+
+    func body(content: Content) -> some View {
+        let active = on && isEnabled
+        if #available(macOS 15.0, *) {
+            content.pointerStyle(active ? .link : nil)
+        } else {
+            content
+                .onHover { inside in set(inside && active) }
+                .onChange(of: active) { if !$0 { set(false) } }
+                .onDisappear { set(false) }
+        }
+    }
+
+    /// Before macOS 15 the cursor is a stack: push once on the way in, pop once on the way out.
+    private func set(_ hand: Bool) {
+        if hand, !pushed { NSCursor.pointingHand.push(); pushed = true }
+        if !hand, pushed { NSCursor.pop(); pushed = false }
+    }
+}
+
+extension View {
+    func pointerCursor(_ on: Bool = true) -> some View { modifier(PointerCursor(on: on)) }
+}
+
 /// The space between a Settings page's edges and its content, the same on every tab. In a page
 /// split into two panes, each pane keeps it on all four sides.
 enum PageInset {
@@ -121,6 +150,7 @@ struct LDSwitch: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .pointerCursor()
         .animation(.easeOut(duration: 0.12), value: isOn)
         .accessibilityValue(isOn ? "On" : "Off")
     }
@@ -151,6 +181,7 @@ struct Seg<V: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .pointerCursor()
             }
         }
         .padding(2)
@@ -200,6 +231,7 @@ struct PopupPill: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .pointerCursor()
         .background(AnchorView(holder: holder))
     }
 
@@ -230,6 +262,7 @@ struct PlainButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .pointerCursor()
     }
 }
 
