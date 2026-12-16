@@ -615,6 +615,8 @@ struct FilterField: View {
         }
         .padding(.horizontal, height * 0.3)
         .frame(height: height)
+        .contentShape(Rectangle())
+        .textCursor()
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.06)))
         .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
             .strokeBorder(query.isEmpty ? Color.primary.opacity(0.08) : T.accent.opacity(0.7), lineWidth: query.isEmpty ? 0.5 : 1))

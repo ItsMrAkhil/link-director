@@ -1,7 +1,10 @@
 #!/bin/bash
-# Packs "build/Link Director.app" into a disk image: open it and drag the app onto Applications.
+# Packs "build/Link Director.app" into a disk image with a laid-out window: the app on the left,
+# Applications on the right, and an arrow between them. The disk shows the app's icon.
 #
 #   Tools/make-dmg.sh <version>     → build/Link-Director-<version>.dmg
+#
+# Uses dmgbuild, installed into build/dmg-venv the first time.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,11 +13,17 @@ app="build/Link Director.app"
 dmg="build/Link-Director-$version.dmg"
 [ -d "$app" ] || { echo "Build the app first: ./build.sh" >&2; exit 1; }
 
-stage=$(mktemp -d)
-trap 'rm -rf "$stage"' EXIT
-ditto "$app" "$stage/Link Director.app"
-ln -s /Applications "$stage/Applications"
+venv=build/dmg-venv
+if [ ! -x "$venv/bin/dmgbuild" ]; then
+    python3 -m venv "$venv"
+    "$venv/bin/pip" install --quiet --disable-pip-version-check "dmgbuild==2.0.0"
+fi
+
+# The background at 1x and 2x, in one file so Retina screens get the sharp one.
+swift Tools/dmg-background.swift build/dmg-background
+tiffutil -cathidpicheck build/dmg-background.png build/dmg-background@2x.png -out build/dmg-background.tiff >/dev/null
 
 rm -f "$dmg"
-hdiutil create -volname "Link Director" -srcfolder "$stage" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$dmg" >/dev/null
+"$venv/bin/dmgbuild" -s Tools/dmg-settings.py -D app="$app" -D background=build/dmg-background.tiff \
+    "Link Director" "$dmg" >/dev/null
 echo "$dmg"

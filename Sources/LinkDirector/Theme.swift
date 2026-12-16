@@ -69,13 +69,15 @@ enum T {
 /// The pointing-hand cursor over something clickable. Off while the control is disabled.
 struct PointerCursor: ViewModifier {
     var on = true
+    /// The I-beam, for places you type into, instead of the pointing hand.
+    var text = false
     @Environment(\.isEnabled) private var isEnabled
     @State private var pushed = false
 
     func body(content: Content) -> some View {
         let active = on && isEnabled
         if #available(macOS 15.0, *) {
-            content.pointerStyle(active ? .link : nil)
+            content.pointerStyle(active ? (text ? .horizontalText : .link) : nil)
         } else {
             content
                 .onHover { inside in set(inside && active) }
@@ -86,13 +88,15 @@ struct PointerCursor: ViewModifier {
 
     /// Before macOS 15 the cursor is a stack: push once on the way in, pop once on the way out.
     private func set(_ hand: Bool) {
-        if hand, !pushed { NSCursor.pointingHand.push(); pushed = true }
+        if hand, !pushed { (text ? NSCursor.iBeam : NSCursor.pointingHand).push(); pushed = true }
         if !hand, pushed { NSCursor.pop(); pushed = false }
     }
 }
 
 extension View {
     func pointerCursor(_ on: Bool = true) -> some View { modifier(PointerCursor(on: on)) }
+    /// The text cursor over a field the app draws itself.
+    func textCursor() -> some View { modifier(PointerCursor(text: true)) }
 }
 
 /// The space between a Settings page's edges and its content, the same on every tab. In a page
