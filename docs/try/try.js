@@ -24,6 +24,8 @@
   const $ = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const img = (name) => `<img src="try/${name}.png" alt="">`;
+  // A plain document glyph for the shared doc link (drawn here, not a product logo).
+  const DOC = `<svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 0h8l6 6v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2z" fill="#4285f4"/><path d="M10 0l6 6h-4a2 2 0 0 1-2-2z" fill="#a8c7fa"/><path d="M4 10.5h8M4 13.5h8M4 16.5h5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>`;
   const host = (url) => new URL(url).hostname.replace(/^www\./, "");
   const pathOf = (url) => { const u = new URL(url); return u.pathname + u.search; };
   const ico = (t) => `<span class="t-ico">${img(t.icon)}${t.badge ? `<span class="t-badge" style="background:${t.color}">${t.badge}</span>` : ""}</span>`;
@@ -208,7 +210,7 @@
       const L = m.L;
       m.stage.innerHTML = "";
       const chat = chatWindow([
-        { n: "Priya", c: "#c2185b", t: "9:32", txt: `Draft for Thursday's review: <a class="t-link nudge">docs.google.com/document/d/1Qx7rT</a>` },
+        { n: "Priya", c: "#c2185b", t: "9:32", txt: `Draft for Thursday's review: <a class="t-link nudge"><span class="t-lico">${DOC}</span>docs.google.com/document/d/1Qx7rT</a>` },
         { n: "Sam", c: "#00897b", t: "9:34", txt: "Looks good, I'll comment by noon." },
       ]);
       place(chat, L.chat);
@@ -253,7 +255,7 @@
           <button class="t-switch" data-auto aria-label="Open Zoom links in the Zoom app"></button>
         </div>`);
       place(card, L.card);
-      const chat = chatWindow([{ n: "Alex", c: "#5e35b1", t: "9:40", txt: `Standup starts now <a class="t-link nudge">zoom.us/j/84213377</a>` }]);
+      const chat = chatWindow([{ n: "Alex", c: "#5e35b1", t: "9:40", txt: `Standup starts now <a class="t-link nudge"><span class="t-lico">${img("zoom")}</span>zoom.us/j/84213377</a>` }]);
       place(chat, L.chat);
       m.stage.append(card, chat);
       const link = chat.querySelector(".t-link");

@@ -54,11 +54,17 @@
 .t-msg .who { font-weight: 700; font-size: 13px; }
 .t-msg .who span { font-weight: 400; opacity: 0.45; margin-left: 6px; font-size: 12px; }
 .t-msg .txt { opacity: 0.92; margin-top: 2px; }
-.t-link { color: #7fb0ff; text-decoration: underline; text-decoration-color: rgba(127, 176, 255, 0.45); text-underline-offset: 2px;
-          cursor: pointer; border-radius: 4px; padding: 0 2px; margin: 0 -2px; position: relative; }
-.t-link:hover { background: rgba(127, 176, 255, 0.14); }
-.t-link.nudge::after { content: ""; position: absolute; inset: -5px -7px; border-radius: 8px; border: 2px solid #7fb0ff; animation: t-pulse 1.6s ease-out infinite; pointer-events: none; }
-@keyframes t-pulse { 0% { opacity: 0.9; transform: scale(0.96); } 100% { opacity: 0; transform: scale(1.12); } }
+/* The link sits on its own line with its icon, so the pulse ring has room and doesn't cut through the message text. */
+.t-link { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 9px 4px 6px;
+          border-radius: 8px; background: rgba(127, 176, 255, 0.08); color: #7fb0ff; cursor: pointer; position: relative;
+          text-decoration: underline; text-decoration-color: rgba(127, 176, 255, 0.45); text-underline-offset: 2px; }
+.t-link:hover { background: rgba(127, 176, 255, 0.16); }
+.t-lico { flex: none; width: 16px; height: 16px; display: grid; place-items: center; }
+.t-lico svg { width: 13px; height: 16px; }
+.t-lico img { width: 16px; height: 16px; border-radius: 4px; }
+.t-link.nudge::after { content: ""; position: absolute; inset: -2px; border-radius: 10px; border: 2px solid #7fb0ff; animation: t-pulse 1.6s ease-out infinite; pointer-events: none; }
+/* Grows by the same few pixels on every side; scale() would stretch a wide link far more sideways. */
+@keyframes t-pulse { 0% { opacity: 0.9; inset: -2px; border-radius: 10px; } 100% { opacity: 0; inset: -6px; border-radius: 14px; } }
 
 /* Picker, modelled on the app's own */
 .t-picker { position: absolute; z-index: 40; border-radius: 20px; background: rgba(44, 44, 48, 0.97);
