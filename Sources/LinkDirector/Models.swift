@@ -15,14 +15,20 @@ struct BrowserProfile: Identifiable, Hashable {
     let detail: String          // e.g. the profile's account email
     let engine: BrowserEngine
     var addedByUser = false
-    /// Nightly and testing builds, and a spare default profile: left out of the picker until turned on.
+    /// Nightly and testing builds, a spare default profile, and the app row of a browser with
+    /// several profiles: left out of the picker until turned on.
     var offByDefault = false
+    /// The app itself, listed next to its profiles. It opens links without choosing a profile, so the
+    /// browser uses the profile it had open last.
+    var withoutProfile = false
 
     /// "Chrome" rather than "Google Chrome", as the picker shows it.
     var shortName: String {
         appName.replacingOccurrences(of: "Google ", with: "").replacingOccurrences(of: "Microsoft ", with: "")
             .replacingOccurrences(of: " Browser", with: "")
     }
+    /// Shown under a browser that opens without a profile: Safari, a browser with one profile, and so on.
+    static let noProfile = "Default, no profile"
     var displayName: String { profileName.map { "\(shortName) · \($0)" } ?? shortName }
     /// Arc has no launch option for this, but opens incognito windows through AppleScript.
     var supportsPrivate: Bool { engine == .chromium || engine == .firefox || engine == .arc }

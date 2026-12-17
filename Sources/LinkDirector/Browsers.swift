@@ -84,21 +84,7 @@ enum BrowserFinder {
             case .firefox: profiles = firefoxProfiles()
             default: profiles = []
             }
-            let appOff = offByDefault.contains(id)
-            if profiles.count > 1 {
-                result += profiles.map { p in
-                    BrowserProfile(id: "\(id)#\(p.dir)", bundleID: id, appURL: url, appName: name, profileName: p.name,
-                                   profileDir: p.dir, detail: p.detail, engine: engine, addedByUser: added.contains(id),
-                                   offByDefault: appOff || isSpareDefault(p))
-                }
-            } else {
-                // One profile: the app itself. Chromium's single profile still names its account.
-                let account = profiles.first?.detail ?? ""
-                let detail = engine == .chromium && account.contains("@") ? account : ""
-                result.append(BrowserProfile(id: id, bundleID: id, appURL: url, appName: name, profileName: nil,
-                                             profileDir: nil, detail: detail, engine: engine, addedByUser: added.contains(id),
-                                             offByDefault: appOff))
-            }
+            result += entries(id: id, url: url, name: name, engine: engine, profiles: profiles, addedByUser: added.contains(id))
         }
 
         func rank(_ b: BrowserProfile) -> Int { preferredOrder.firstIndex(of: b.bundleID) ?? preferredOrder.count }
@@ -108,6 +94,31 @@ enum BrowserFinder {
             if a.element.appName != b.element.appName { return a.element.appName < b.element.appName }
             return a.offset < b.offset
         }.map(\.element)
+    }
+
+    /// The rows for one installed browser: the app itself, or one row per profile when it has several.
+    /// A Chromium browser with several profiles also keeps a row for the app itself, which opens links
+    /// without choosing a profile. It starts hidden, since the profiles cover it; its switch turns it on.
+    static func entries(id: String, url: URL, name: String, engine: BrowserEngine, profiles: [FoundProfile],
+                        addedByUser: Bool) -> [BrowserProfile] {
+        let appOff = offByDefault.contains(id)
+        guard profiles.count > 1 else {
+            // One profile: the app itself. Chromium's single profile still names its account.
+            let account = profiles.first?.detail ?? ""
+            let detail = engine == .chromium && account.contains("@") ? account : ""
+            return [BrowserProfile(id: id, bundleID: id, appURL: url, appName: name, profileName: nil,
+                                   profileDir: nil, detail: detail, engine: engine, addedByUser: addedByUser,
+                                   offByDefault: appOff)]
+        }
+        let app = engine == .chromium
+            ? [BrowserProfile(id: id, bundleID: id, appURL: url, appName: name, profileName: nil, profileDir: nil,
+                              detail: "", engine: engine, addedByUser: addedByUser, offByDefault: true, withoutProfile: true)]
+            : []
+        return app + profiles.map { p in
+            BrowserProfile(id: "\(id)#\(p.dir)", bundleID: id, appURL: url, appName: name, profileName: p.name,
+                           profileDir: p.dir, detail: p.detail, engine: engine, addedByUser: addedByUser,
+                           offByDefault: appOff || isSpareDefault(p))
+        }
     }
 
     /// The profile a browser makes on first launch, when other profiles exist and it isn't signed in:

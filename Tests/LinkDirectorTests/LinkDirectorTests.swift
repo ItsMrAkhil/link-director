@@ -204,6 +204,35 @@ final class BrowserListTests: XCTestCase {
         XCTAssertFalse(BrowserFinder.isSpareDefault(profile("default-default", "vxivpsga.default-default")))
     }
 
+    private func entries(_ id: String, _ engine: BrowserEngine, _ profiles: [BrowserFinder.FoundProfile]) -> [BrowserProfile] {
+        BrowserFinder.entries(id: id, url: URL(fileURLWithPath: "/Applications/X.app"), name: "X", engine: engine,
+                              profiles: profiles, addedByUser: false)
+    }
+
+    func testChromeWithProfilesKeepsItselfButHidden() {
+        let list = entries("com.google.Chrome", .chromium, [profile("Profile 1", "a@example.com"), profile("Profile 2", "b@example.com")])
+        XCTAssertEqual(list.map(\.id), ["com.google.Chrome", "com.google.Chrome#Profile 1", "com.google.Chrome#Profile 2"])
+        XCTAssertTrue(list[0].withoutProfile)
+        XCTAssertNil(list[0].profileDir)
+        XCTAssertTrue(list[0].offByDefault)
+        XCTAssertFalse(list[1].offByDefault)
+        XCTAssertFalse(list[2].offByDefault)
+    }
+
+    func testChromeWithOneProfileIsJustTheApp() {
+        let list = entries("com.google.Chrome", .chromium, [profile("Default", "a@example.com")])
+        XCTAssertEqual(list.map(\.id), ["com.google.Chrome"])
+        XCTAssertFalse(list[0].offByDefault)
+        XCTAssertFalse(list[0].withoutProfile)
+        XCTAssertEqual(list[0].detail, "a@example.com")
+    }
+
+    func testFirefoxWithProfilesListsOnlyTheProfiles() {
+        let list = entries("org.mozilla.firefox", .firefox, [profile("default-release", "x.default-release"), profile("work", "y.work")])
+        XCTAssertFalse(list.contains { $0.withoutProfile })
+        XCTAssertEqual(list.count, 2)
+    }
+
     func testNightlyAndTestingBuildsAreOffByDefault() {
         for id in ["org.mozilla.nightly", "com.google.chrome.for.testing", "org.chromium.Chromium"] {
             XCTAssertTrue(BrowserFinder.offByDefault.contains(id), id)

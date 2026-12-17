@@ -122,9 +122,13 @@ final class Store: ObservableObject {
     private static func demo(_ list: [BrowserProfile]) -> [BrowserProfile] {
         var out: [BrowserProfile] = []
         for b in list where !b.bundleID.lowercased().contains("chrome.for.testing") {
-            // Chrome shows as two sample profiles, Work and Personal, to show what profiles look like.
+            // Chrome shows as two sample profiles, Work and Personal, to show what profiles look like,
+            // after Chrome itself, hidden as it is on a Mac with several profiles.
             if b.bundleID == "com.google.Chrome" {
                 guard !out.contains(where: { $0.bundleID == b.bundleID }) else { continue }
+                out.append(BrowserProfile(id: b.bundleID, bundleID: b.bundleID, appURL: b.appURL, appName: b.appName,
+                                          profileName: nil, profileDir: nil, detail: "", engine: b.engine,
+                                          offByDefault: true, withoutProfile: true))
                 for (dir, name, mail) in [("Profile 1", "Work", "you@acme.example"), ("Profile 2", "Personal", "you@example.com")] {
                     out.append(BrowserProfile(id: "\(b.bundleID)#\(dir)", bundleID: b.bundleID, appURL: b.appURL, appName: b.appName,
                                               profileName: name, profileDir: dir, detail: mail, engine: b.engine))
@@ -151,12 +155,18 @@ final class Store: ObservableObject {
     }
 
     /// In the order set in Settings; browsers not placed yet keep the order they were found in, after the rest.
+    /// A hidden newcomer, such as Chrome itself once Chrome has profiles, goes just above its own browser's
+    /// rows instead: it has no number key, so no one's keys move.
     private func sorted(_ list: [BrowserProfile]) -> [BrowserProfile] {
         guard !prefs.order.isEmpty else { return list }
-        let pos = Dictionary(prefs.order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        let saved = Dictionary(prefs.order.enumerated().map { ($1, Double($0)) }, uniquingKeysWith: { a, _ in a })
+        var pos = saved
+        for b in list where saved[b.id] == nil && !isVisible(b) {
+            if let first = list.filter({ $0.bundleID == b.bundleID }).compactMap({ saved[$0.id] }).min() { pos[b.id] = first - 0.5 }
+        }
         return list.enumerated().sorted { a, b in
             switch (pos[a.element.id], pos[b.element.id]) {
-            case let (x?, y?): return x < y
+            case let (x?, y?): return x != y ? x < y : a.offset < b.offset
             case (_?, nil): return true
             case (nil, _?): return false
             default: return a.offset < b.offset

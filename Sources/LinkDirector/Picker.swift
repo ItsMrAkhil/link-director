@@ -139,9 +139,8 @@ final class PickerWindow: NSObject {
         for b in store.visibleBrowsers {
             let sub: String
             switch b.engine {
-            case .safari: sub = "Single profile"
             case .arc: sub = "Current space"
-            default: sub = b.detail.isEmpty ? "One profile" : b.detail
+            default: sub = b.profileName != nil || b.detail.contains("@") ? b.detail : BrowserProfile.noProfile
             }
             options.append(PickerOption(id: b.id, target: .browser(b), title: store.name(for: b), subtitle: sub,
                                         icon: b.icon, badge: store.badge(for: b), badgeColor: store.badgeColor(for: b),

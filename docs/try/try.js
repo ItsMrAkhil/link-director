@@ -13,9 +13,9 @@
     work: { name: "Chrome · Work", short: "Work", sub: "you@acme.example", icon: "chrome", badge: "W", color: "#6b4fd8", priv: true },
     personal: { name: "Chrome · Personal", short: "Personal", sub: "you@example.com", icon: "chrome", badge: "P", color: "#2c7a7b", priv: true },
     side: { name: "Chrome · Side project", short: "Side project", sub: "dev@example.dev", icon: "chrome", badge: "S", color: "#c2410c", priv: true },
-    safari: { name: "Safari", sub: "Single profile", icon: "safari", priv: false },
+    safari: { name: "Safari", sub: "Default, no profile", icon: "safari", priv: false },
     arc: { name: "Arc", sub: "Current space", icon: "arc", priv: true },
-    brave: { name: "Brave", sub: "One profile", icon: "brave", priv: true },
+    brave: { name: "Brave", sub: "Default, no profile", icon: "brave", priv: true },
     zoom: { name: "Zoom", sub: "Installed · opens straight in the app", icon: "zoom", app: true },
   };
   const SOURCE = "Team chat";

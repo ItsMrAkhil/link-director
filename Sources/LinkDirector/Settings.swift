@@ -480,7 +480,8 @@ struct TableHeader: View {
 
 struct BrowsersPage: View {
     @ObservedObject private var store = Store.shared
-    @State private var selectedID: String?
+    // LINKDIRECTOR_SELECT_BROWSER opens on a given browser ID, for screenshots.
+    @State private var selectedID: String? = ProcessInfo.processInfo.environment["LINKDIRECTOR_SELECT_BROWSER"]
     @State private var dragging: String?
 
     private var selected: BrowserProfile? {
@@ -591,27 +592,24 @@ struct BrowsersPage: View {
     private func meta(_ b: BrowserProfile) -> String {
         if b.addedByUser { return "Added by you" }
         switch b.engine {
-        case .safari: return "Profiles not supported"
         case .arc: return "Current space"
-        case .chromium, .firefox:
-            if b.profileName != nil { return b.detail }
-            return b.detail.contains("@") ? b.detail : "One profile"
-        case .other: return ""
+        default: return b.profileName != nil || b.detail.contains("@") ? b.detail : BrowserProfile.noProfile
         }
     }
 
     private func source(_ b: BrowserProfile) -> String {
         if b.addedByUser { return "\(b.appName) · added by you" }
         switch b.engine {
-        case .safari: return "Safari · macOS doesn’t let other apps choose a Safari profile"
+        case .safari: return "Safari · no profile"
         case .arc: return "Arc · opens in the current space"
         case .chromium:
             if let dir = b.profileDir {
                 return "\(b.appName) · profile “\(dir)”" + (b.detail.contains("@") ? " · \(b.detail)" : "")
             }
-            return "\(b.appName) · one profile" + (b.detail.contains("@") ? " · \(b.detail)" : "")
+            if b.withoutProfile { return "\(b.appName) · no profile chosen, so \(b.shortName) uses the one open last" }
+            return "\(b.appName) · no profile" + (b.detail.contains("@") ? " · \(b.detail)" : "")
         case .firefox:
-            return b.profileDir.map { "\(b.appName) · profile “\($0)”" } ?? "\(b.appName) · one profile"
+            return b.profileDir.map { "\(b.appName) · profile “\($0)”" } ?? "\(b.appName) · no profile"
         case .other: return b.appName
         }
     }
@@ -680,6 +678,7 @@ struct BrowsersPage: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if let note = profileNote(b) { InfoBox(text: AttributedString(note)) }
                 InfoBox(text: appsNote)
             }
             .pageInsets()
@@ -687,6 +686,16 @@ struct BrowsersPage: View {
         } else {
             Text("No browsers found").foregroundStyle(T.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).background(T.detail)
+        }
+    }
+
+    /// Why a browser can't open a chosen profile, for browsers where Link Director can't pick one.
+    private func profileNote(_ b: BrowserProfile) -> String? {
+        switch b.engine {
+        case .chromium, .firefox: return nil
+        case .safari: return "Safari doesn’t let other apps choose a profile, so links open in the Safari profile you have open."
+        case .arc: return "Arc doesn’t let other apps choose a profile, so links open in the space you’re in."
+        case .other: return "Link Director can’t choose profiles in \(b.shortName) yet, so \(b.shortName) decides where links open."
         }
     }
 
