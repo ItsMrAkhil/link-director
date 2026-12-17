@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link Director: a free browser and profile picker for Mac</title>
+<meta name="description" content="Link Director asks which browser, Chrome profile or app each link should open in. Free, open source, keyboard-first, for macOS.">
+<link rel="icon" href="favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Link Director: every link, in the right browser">
+<meta property="og:description" content="A free, open-source Mac app that asks which browser, Chrome profile or app each link should open in.">
+<meta property="og:image" content="https://itsmrakhil.github.io/link-director/social-preview.png">
+<meta property="og:url" content="https://itsmrakhil.github.io/link-director/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg: #ffffff; --bg-soft: #f4f6fa; --text: #14161b; --muted: #5b6270; --line: #e3e7ee;
+    --accent: #2f6bf0; --accent-ink: #ffffff; --card: #ffffff; --code: #eef1f6;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111318; --bg-soft: #171a21; --text: #f1f3f7; --muted: #9aa3b2; --line: #262a33;
+            --accent: #4f86ff; --card: #1a1d25; --code: #232733; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header.nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); font-size: 18px; }
+  .brand img { width: 32px; height: 32px; }
+  .brand:hover { text-decoration: none; }
+  nav a { color: var(--muted); margin-left: 24px; font-size: 15px; }
+  nav a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { text-align: center; padding: 56px 0 32px; }
+  .hero h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.05; letter-spacing: -0.025em; margin: 0 0 20px; }
+  .hero p.lead { font-size: clamp(18px, 2.2vw, 21px); color: var(--muted); max-width: 640px; margin: 0 auto 32px; }
+  .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 12px; font-weight: 600;
+         font-size: 16px; border: 1px solid var(--line); color: var(--text); background: var(--card); }
+  .btn:hover { text-decoration: none; border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .fine { margin-top: 14px; font-size: 14px; color: var(--muted); }
+
+  .demo { margin: 40px auto 0; max-width: 960px; border-radius: 18px; overflow: hidden; background: #15171c;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18); }
+  .demo video, .demo img { display: block; width: 100%; height: auto; }
+
+  section { padding: 72px 0; }
+  section.soft { background: var(--bg-soft); }
+  h2 { font-size: clamp(28px, 3.6vw, 38px); letter-spacing: -0.02em; margin: 0 0 12px; line-height: 1.15; }
+  .section-lead { color: var(--muted); margin: 0 0 40px; max-width: 620px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 16px; }
+  kbd { font: 600 13px/1 -apple-system, BlinkMacSystemFont, sans-serif; background: var(--code); border: 1px solid var(--line);
+        border-bottom-width: 2px; border-radius: 6px; padding: 3px 7px; color: var(--text); }
+
+  .shots { display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; align-items: start; }
+  .shots img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); }
+  .shots figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  @media (max-width: 760px) { .shots { grid-template-columns: 1fr; } nav a.hide-sm { display: none; } }
+
+  ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; display: grid; gap: 16px; max-width: 720px; }
+  ol.steps li { counter-increment: step; position: relative; padding: 18px 20px 18px 68px; background: var(--card);
+                border: 1px solid var(--line); border-radius: 14px; }
+  ol.steps li::before { content: counter(step); position: absolute; left: 20px; top: 16px; width: 32px; height: 32px;
+                        border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700;
+                        display: grid; place-items: center; font-size: 15px; }
+  .note { margin-top: 20px; max-width: 720px; padding: 16px 20px; border-radius: 14px; background: var(--code); color: var(--muted); font-size: 15px; }
+
+  details { border-bottom: 1px solid var(--line); padding: 18px 0; max-width: 760px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 18px; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; float: right; color: var(--muted); font-weight: 400; }
+  details[open] summary::after { content: "−"; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+
+  footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="./"><img src="favicon.png" alt="">Link Director</a>
+    <nav>
+      <a class="hide-sm" href="#features">Features</a>
+      <a class="hide-sm" href="#install">Install</a>
+      <a href="https://github.com/ItsMrAkhil/link-director">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <h1>Every link, in the right browser.</h1>
+    <p class="lead">Link Director is a free Mac app that asks where each link should open: any browser, any Chrome
+      profile, or straight in the app it belongs to. One key, and you're there.</p>
+    <div class="buttons">
+      <a class="btn primary" id="download" href="https://github.com/ItsMrAkhil/link-director/releases/latest">Download for Mac</a>
+      <a class="btn" href="https://github.com/ItsMrAkhil/link-director">View the source</a>
+    </div>
+    <div class="fine"><span id="version">Latest version</span> · macOS 13 or later · Free and open source (MIT)</div>
+  </div>
+
+  <div class="demo">
+    <video autoplay muted loop playsinline poster="demo-still.png" aria-label="Clicking a link shows the picker, pressing 1 opens it in Chrome · Work, and a Zoom link opens straight in Zoom">
+      <source src="demo.mp4" type="video/mp4">
+      <img src="demo.gif" alt="Link Director demo">
+    </video>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Made for people with more than one browser</h2>
+    <p class="section-lead">Work profile, personal profile, a browser for testing, Zoom for meetings. Link Director
+      puts them all one key away, every time you click a link.</p>
+    <div class="grid">
+      <div class="card"><h3>Chrome profiles, finally</h3><p>Every profile of Chrome, Brave, Edge and Vivaldi appears on its own, with its account. Pick Work or Personal and the link opens in that window.</p></div>
+      <div class="card"><h3>One key to choose</h3><p>Browsers are numbered <kbd>1</kbd> to <kbd>9</kbd>. Press a number, or type to filter. <kbd>esc</kbd> cancels.</p></div>
+      <div class="card"><h3>Apps open in apps</h3><p>Zoom, Figma, Notion, Slack, Teams, Linear, Spotify and more open straight in their app, at <kbd>0</kbd> or automatically.</p></div>
+      <div class="card"><h3>Rules when you know</h3><p>Always open a site, or every link from an app, in the same place. No picker for those.</p></div>
+      <div class="card"><h3>Changed your mind?</h3><p><kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd> reopens the last link in another browser. Hold <kbd>⌥</kbd> for a private window.</p></div>
+      <div class="card"><h3>Quiet and private</h3><p>Lives in the menu bar, strips tracking parameters, and sends nothing anywhere. It only asks GitHub once a day whether there's a new version.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="soft">
+  <div class="wrap">
+    <h2>See where it came from, choose where it goes</h2>
+    <p class="section-lead">The picker shows which app the link came from and the full address before anything opens.</p>
+    <div class="shots">
+      <figure style="margin:0"><img src="screenshots/picker.png" alt="The picker for a Figma link from Slack: the Figma app at 0, then Chrome Work, Chrome Personal, Safari, Arc and Brave"><figcaption>The picker, for a Figma link from Slack.</figcaption></figure>
+      <figure style="margin:0"><img src="screenshots/browsers.png" alt="Settings, Browsers: drag to reorder, rename profiles, choose new tab or new window"><figcaption>Order, rename and set up each browser and profile.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install in a minute</h2>
+    <p class="section-lead">Works with Chrome, Brave, Edge, Vivaldi, Arc, Safari and Firefox.</p>
+    <ol class="steps">
+      <li><a href="https://github.com/ItsMrAkhil/link-director/releases/latest">Download the .dmg</a>, open it and drag Link Director onto Applications.</li>
+      <li>Open it. The first time, macOS stops it: open <strong>System Settings › Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>.</li>
+      <li>From its menu bar icon, choose <strong>Make Link Director Your Default Browser</strong> and confirm.</li>
+    </ol>
+    <div class="note">Why the warning? Link Director is free and isn't signed with a paid Apple Developer ID, so macOS asks you to
+      confirm once. The full source is <a href="https://github.com/ItsMrAkhil/link-director">on GitHub</a> if you'd like to check it or build it yourself.</div>
+  </div>
+</section>
+
+<section class="soft">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Is it really free?</summary><p>Yes. It's open source under the MIT licence, with no paid tier, account or ads.</p></details>
+    <details><summary>Does it collect anything?</summary><p>No. Your links and settings stay on your Mac. The only thing it sends is a daily request to GitHub to see if there's a newer release, and you can turn that off in Settings.</p></details>
+    <details><summary>Which browsers and profiles does it know?</summary><p>Chrome, Brave, Edge and Vivaldi with all their profiles, Firefox profiles, Arc, and Safari. You can add any other browser yourself.</p></details>
+    <details><summary>How do I go back to my old default browser?</summary><p>Settings › General has a button that gives the default back to the browser you had before.</p></details>
+    <details><summary>How do updates work?</summary><p>When a new version is out, Link Director shows a notice with a Download button. Drag the new version onto Applications to replace the old one.</p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Link Director · MIT licence</span>
+    <span><a href="https://github.com/ItsMrAkhil/link-director">Source</a> · <a href="https://github.com/ItsMrAkhil/link-director/releases">Releases</a> · <a href="https://github.com/ItsMrAkhil/link-director/issues">Report a problem</a></span>
+  </div>
+</footer>
+
+<script>
+  // Point the button straight at the newest .dmg, and show its version.
+  fetch("https://api.github.com/repos/ItsMrAkhil/link-director/releases/latest")
+    .then(r => r.ok ? r.json() : null)
+    .then(r => {
+      if (!r) return;
+      const dmg = (r.assets || []).find(a => a.name.endsWith(".dmg"));
+      if (dmg) document.getElementById("download").href = dmg.browser_download_url;
+      if (r.tag_name) document.getElementById("version").textContent = "Version " + r.tag_name.replace(/^v/, "");
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>

@@ -16,6 +16,7 @@ enum LinkDirectorMain {
         if let what = value(after: "--login-item") { CLI.loginItem(what); exit(0) }
         if let url = value(after: "--route") { CLI.route(url); exit(0) }
         if let dir = value(after: "--snapshot") { Snapshot.run(to: dir); exit(0) }
+        if let dir = value(after: "--demo-frames") { Snapshot.demoFrames(to: dir); exit(0) }
         if let png = value(after: "--window-shot") {
             Snapshot.settingsWindow(to: png, tab: value(after: "--tab").flatMap(SettingsTab.init(rawValue:)),
                                     scrollToBottom: args.contains("--scroll-bottom"))

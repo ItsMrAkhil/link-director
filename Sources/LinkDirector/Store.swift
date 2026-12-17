@@ -117,14 +117,26 @@ final class Store: ObservableObject {
         if ids != prefs[keyPath: list] { prefs[keyPath: list] = ids }
     }
 
-    /// `LINKDIRECTOR_DEMO=1`, for screenshots: sample account emails, and no Chrome for Testing.
+    /// `LINKDIRECTOR_DEMO=1`, for screenshots: sample account emails, Chrome as two sample profiles,
+    /// and no Chrome for Testing.
     private static func demo(_ list: [BrowserProfile]) -> [BrowserProfile] {
-        list.filter { !$0.bundleID.lowercased().contains("chrome.for.testing") }.map { b in
-            guard b.detail.contains("@") else { return b }
-            return BrowserProfile(id: b.id, bundleID: b.bundleID, appURL: b.appURL, appName: b.appName, profileName: b.profileName,
-                                  profileDir: b.profileDir, detail: "you@example.com", engine: b.engine, addedByUser: b.addedByUser,
-                                  offByDefault: b.offByDefault)
+        var out: [BrowserProfile] = []
+        for b in list where !b.bundleID.lowercased().contains("chrome.for.testing") {
+            // Chrome shows as two sample profiles, Work and Personal, to show what profiles look like.
+            if b.bundleID == "com.google.Chrome" {
+                guard !out.contains(where: { $0.bundleID == b.bundleID }) else { continue }
+                for (dir, name, mail) in [("Profile 1", "Work", "you@acme.example"), ("Profile 2", "Personal", "you@example.com")] {
+                    out.append(BrowserProfile(id: "\(b.bundleID)#\(dir)", bundleID: b.bundleID, appURL: b.appURL, appName: b.appName,
+                                              profileName: name, profileDir: dir, detail: mail, engine: b.engine))
+                }
+                continue
+            }
+            guard b.detail.contains("@") else { out.append(b); continue }
+            out.append(BrowserProfile(id: b.id, bundleID: b.bundleID, appURL: b.appURL, appName: b.appName, profileName: b.profileName,
+                                      profileDir: b.profileDir, detail: "you@example.com", engine: b.engine, addedByUser: b.addedByUser,
+                                      offByDefault: b.offByDefault))
         }
+        return out
     }
 
     /// Number key in the picker, or nil when hidden or past 9.

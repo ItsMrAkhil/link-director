@@ -1,10 +1,29 @@
 # Link Director
 
-A macOS menu bar app that becomes your default browser and asks where each link should open:
-an app at key 0 (Figma, Zoom, Notion, Slack…), then every browser and profile at keys 1 to 9.
+**Every link, in the right browser.** A free, open-source Mac app that becomes your default browser
+and asks where each link should open: any browser, any Chrome profile, or straight in the app it
+belongs to. One key, and you're there.
 
 <p align="center">
-  <img src="docs/screenshots/picker.png" width="420" alt="The picker: a Figma link from Slack, with the Figma app as option 0 and four browsers below">
+  <img src="docs/demo.gif" width="760" alt="Clicking a link shows the picker; pressing 1 opens it in Chrome · Work; a Zoom link opens straight in Zoom">
+</p>
+
+<p align="center">
+  <a href="https://github.com/ItsMrAkhil/link-director/releases/latest"><b>Download for Mac</b></a> ·
+  <a href="https://itsmrakhil.github.io/link-director/">Website</a> ·
+  macOS 13 or later
+</p>
+
+- **Chrome profiles, finally:** every profile of Chrome, Brave, Edge and Vivaldi shows on its own, with its account.
+- **One key to choose:** browsers are numbered 1 to 9, the app for the link is 0. Type to filter, esc to cancel.
+- **Apps open in apps:** Zoom, Figma, Notion, Slack, Teams, Linear, Spotify and more, at key 0 or automatically.
+- **Rules:** always open a site, or every link from an app, in the same place.
+- **Changed your mind?** ⌥⌘L reopens the last link in another browser. Hold ⌥ for a private window.
+- **Quiet and private:** lives in the menu bar, strips tracking parameters, sends nothing anywhere.
+  It only asks GitHub once a day whether there's a new version.
+
+<p align="center">
+  <img src="docs/screenshots/picker.png" width="420" alt="The picker: a Figma link from Slack, with the Figma app as option 0 and the browsers and Chrome profiles below">
   <img src="docs/screenshots/menu.png" width="320" alt="The menu bar menu: recent links, reopen in another browser, pause the picker">
 </p>
 
@@ -73,6 +92,18 @@ Settings are saved in `~/Library/Application Support/Link Director/settings.json
 | `Settings.swift` | General, Browsers, Apps and Rules |
 | `Store.swift` | Saved settings, browser list, recent links, appearance, open at login |
 
+## Demo and website
+
+The website is `docs/index.html`, served by GitHub Pages from the `docs` folder. To redraw the demo
+(`docs/demo.gif`, `docs/demo.mp4`, `docs/demo-still.png`) from the app's own screens:
+
+```bash
+LINKDIRECTOR_DEMO=1 "build/Link Director.app/Contents/MacOS/LinkDirector" --demo-frames build/demo-frames
+swift Tools/make-demo.swift build/demo-frames docs
+```
+
+`LINKDIRECTOR_DEMO=1` uses sample data: example emails, and Chrome shown as Work and Personal profiles.
+
 ## Releasing
 
 On GitHub: **Actions → Release → Run workflow**, and pick which part of the version goes up (patch by default).
@@ -82,7 +113,8 @@ On GitHub: **Actions → Release → Run workflow**, and pick which part of the 
    If nothing changed, it stops there and says so.
 2. Otherwise it runs the tests, builds the app and makes a **draft** release with a `.dmg` attached
    (`Tools/make-dmg.sh`: the app next to an Applications shortcut, to drag across)
-   and the changes since the last release listed.
+   and the changes since the last release listed. The `.dmg` opens to an install window with an
+   arrow from the app to Applications, and the disk shows the app icon with an eject badge.
 3. Open the draft, write the release notes and press **Publish release**. Publishing tags the commit,
    which becomes the "last release" for next time. Running the workflow again before publishing
    replaces the draft.
@@ -95,7 +127,7 @@ On GitHub: **Actions → Release → Run workflow**, and pick which part of the 
 - Onboarding screens: first launch opens Settings → General with the default-browser banner instead.
 - Safari profiles and Arc spaces: no public way to choose them.
 - Firefox profiles open with `-P`; if that profile is already running elsewhere Firefox may refuse.
-- Developer ID signing and notarisation, needed to give the app to other people.
+- Developer ID signing and notarisation: releases are unsigned, so macOS asks you to confirm the first launch.
 
 ## Licence
 

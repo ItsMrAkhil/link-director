@@ -119,6 +119,62 @@ enum Snapshot {
         exit(0)
     }
 
+    /// `LinkDirector --demo-frames <folder>`: the picker and a notice in dark mode on a clear
+    /// background, for Tools/make-demo.swift to put together. Run with LINKDIRECTOR_DEMO=1.
+    static func demoFrames(to folder: String) {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let dir = URL(fileURLWithPath: folder)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if ProcessInfo.processInfo.environment["LINKDIRECTOR_SETTINGS"] == nil {
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("linkdirector-demo-settings.json")
+            try? FileManager.default.removeItem(at: copy)
+            setenv("LINKDIRECTOR_SETTINGS", copy.path, 1)
+        }
+        let store = Store.shared
+        let look = NSAppearance(named: .darkAqua)!
+        let slack = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.tinyspeck.slackmacgap")
+        let source = LinkSource(name: "Slack", bundleID: "com.tinyspeck.slackmacgap", icon: slack.map(AppIcon.of))
+        let docs = URL(string: "https://docs.google.com/document/d/1Qx7rT/Q3-roadmap")!
+        for (i, sel) in [1, 0].enumerated() {
+            let m = PickerModel(url: docs, source: source, showSource: true, options: PickerWindow.options(for: docs, includeApp: true))
+            m.selection = sel
+            saveClear(PickerView(model: m), look: look, to: dir.appendingPathComponent("picker-\(i).png"))
+        }
+        if let m = store.appTarget(for: URL(string: "https://zoom.us/j/84213377")!) {
+            saveClear(NoticeView(title: "Opened in \(m.target.title)", subtitle: "zoom.us/j/84213377", icon: m.target.icon,
+                                 action: "Choose a browser", onAction: {}, onClose: {}),
+                      look: look, to: dir.appendingPathComponent("notice-zoom.png"))
+        }
+        if let chrome = store.visibleBrowsers.first(where: { $0.bundleID == "com.google.Chrome" }) {
+            let icon = chrome.icon
+            icon.size = NSSize(width: 256, height: 256)
+            if let tiff = icon.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) {
+                try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("chrome-icon.png"))
+            }
+        }
+        print("Saved demo frames to \(dir.path)")
+    }
+
+    /// Like `save`, on a clear background with no padding.
+    private static func saveClear<V: View>(_ view: V, look: NSAppearance, to file: URL) {
+        let host = NSHostingView(rootView: view)
+        host.appearance = look
+        host.layoutSubtreeIfNeeded()
+        let size = host.fittingSize
+        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: size.width, height: size.height),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = look
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        host.frame = NSRect(origin: .zero, size: size)
+        window.contentView = host
+        window.orderFrontRegardless()
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        write(host, to: file)
+        window.orderOut(nil)
+    }
+
     private static func write(_ view: NSView, to file: URL) {
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
