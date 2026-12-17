@@ -626,11 +626,14 @@ struct BrowsersPage: View {
                     }
                 }
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
-                    GridRow {
-                        fieldLabel("Name in picker")
-                        BoxField(placeholder: b.profileName ?? b.shortName, text: Binding(
-                            get: { store.label(for: b) }, set: { store.setLabel($0, for: b) }))
-                            .frame(width: 240)
+                    // Only profiles get a name of their own; a browser keeps its app's name.
+                    if let profile = b.profileName {
+                        GridRow {
+                            fieldLabel("Name in picker")
+                            BoxField(placeholder: profile, text: Binding(
+                                get: { store.label(for: b) }, set: { store.setLabel($0, for: b) }))
+                                .frame(width: 240)
+                        }
                     }
                     GridRow {
                         fieldLabel("Number key")

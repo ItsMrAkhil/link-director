@@ -10,12 +10,12 @@
   // ---------- Shared bits ----------
 
   const B = {
+    chrome: { name: "Chrome", sub: "Default, no profile", icon: "chrome", priv: true },
     work: { name: "Chrome · Work", short: "Work", sub: "you@acme.example", icon: "chrome", badge: "W", color: "#6b4fd8", priv: true },
     personal: { name: "Chrome · Personal", short: "Personal", sub: "you@example.com", icon: "chrome", badge: "P", color: "#2c7a7b", priv: true },
-    side: { name: "Chrome · Side project", short: "Side project", sub: "dev@example.dev", icon: "chrome", badge: "S", color: "#c2410c", priv: true },
     safari: { name: "Safari", sub: "Default, no profile", icon: "safari", priv: false },
     arc: { name: "Arc", sub: "Current space", icon: "arc", priv: true },
-    brave: { name: "Brave", sub: "Default, no profile", icon: "brave", priv: true },
+    firefox: { name: "Firefox", sub: "Default, no profile", icon: "firefox", priv: true },
     zoom: { name: "Zoom", sub: "Installed · opens straight in the app", icon: "zoom", app: true },
   };
   const SOURCE = "Team chat";
@@ -305,8 +305,9 @@
 
   (function () {
     const list = [
-      { k: "work", on: true }, { k: "personal", on: true }, { k: "side", on: false },
-      { k: "brave", on: true }, { k: "safari", on: true }, { k: "arc", on: false },
+      // Chrome itself starts off when it has profiles, as in the app.
+      { k: "chrome", on: false }, { k: "work", on: true }, { k: "personal", on: true },
+      { k: "safari", on: true }, { k: "firefox", on: true }, { k: "arc", on: false },
     ];
     const URL3 = "https://github.com/ItsMrAkhil/link-director";
     Mini("try-profiles", {

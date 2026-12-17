@@ -96,18 +96,17 @@ enum BrowserFinder {
         }.map(\.element)
     }
 
-    /// The rows for one installed browser: the app itself, or one row per profile when it has several.
-    /// A Chromium browser with several profiles also keeps a row for the app itself, which opens links
-    /// without choosing a profile. It starts hidden, since the profiles cover it; its switch turns it on.
+    /// The rows for one installed browser: the app itself, plus a row per profile when it has profiles
+    /// worth choosing: several of them, or Chromium's one profile when it's signed in to an account.
+    /// Then the app's own row, which opens links without choosing a profile, starts hidden, since the
+    /// profiles cover it; its switch turns it on. With no such profiles the app is the one row, shown.
     static func entries(id: String, url: URL, name: String, engine: BrowserEngine, profiles: [FoundProfile],
                         addedByUser: Bool) -> [BrowserProfile] {
         let appOff = offByDefault.contains(id)
-        guard profiles.count > 1 else {
-            // One profile: the app itself. Chromium's single profile still names its account.
-            let account = profiles.first?.detail ?? ""
-            let detail = engine == .chromium && account.contains("@") ? account : ""
+        let signedIn = engine == .chromium && profiles.count == 1 && profiles[0].detail.contains("@")
+        guard profiles.count > 1 || signedIn else {
             return [BrowserProfile(id: id, bundleID: id, appURL: url, appName: name, profileName: nil,
-                                   profileDir: nil, detail: detail, engine: engine, addedByUser: addedByUser,
+                                   profileDir: nil, detail: "", engine: engine, addedByUser: addedByUser,
                                    offByDefault: appOff)]
         }
         let app = engine == .chromium

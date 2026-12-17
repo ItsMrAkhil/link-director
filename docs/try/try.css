@@ -17,9 +17,13 @@
 .demo-row.flip .demo-text { order: 2; }
 .demo-text h2 { margin-top: 0; }
 .demo-text p { color: var(--muted); font-size: 17px; margin: 0 0 8px; }
-@media (max-width: 900px) {
+/* Side by side only once the demo's column is wide enough for its desktop layout; below that the demo
+   goes full width under its text, instead of switching to the tall phone layout in a narrow column. */
+@media (max-width: 1040px) {
   .demo-row, .demo-row.flip { grid-template-columns: 1fr; gap: 20px; }
   .demo-row.flip .demo-text { order: 0; }
+  .demo-text { max-width: 640px; }
+  .demo-box { width: 100%; max-width: 820px; margin: 0 auto; }
 }
 @media (max-width: 600px) { .try-frame { border-radius: 12px; } .try-tip { font-size: 14px; } }
 

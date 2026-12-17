@@ -82,8 +82,12 @@ final class Store: ObservableObject {
         refreshBrowsers()
     }
 
-    /// The name shown in the picker. For a profile, the label replaces the profile's name.
-    func label(for b: BrowserProfile) -> String { prefs.labels[b.id] ?? b.profileName ?? b.shortName }
+    /// The name shown in the picker. For a profile, the label replaces the profile's name. A browser
+    /// itself always shows its app's name: there's no field to rename it, so an old label is ignored.
+    func label(for b: BrowserProfile) -> String {
+        guard let profile = b.profileName else { return b.shortName }
+        return prefs.labels[b.id] ?? profile
+    }
 
     func setLabel(_ text: String, for b: BrowserProfile) {
         let t = text.trimmingCharacters(in: .whitespaces)
@@ -155,14 +159,20 @@ final class Store: ObservableObject {
     }
 
     /// In the order set in Settings; browsers not placed yet keep the order they were found in, after the rest.
-    /// A hidden newcomer, such as Chrome itself once Chrome has profiles, goes just above its own browser's
-    /// rows instead: it has no number key, so no one's keys move.
+    /// Two kinds of newcomer go next to their own browser instead, so no one's number keys move:
+    /// a hidden one (it has no key) just above its browser's rows, and profiles that take over from the
+    /// app's own row, now hidden, in that row's place.
     private func sorted(_ list: [BrowserProfile]) -> [BrowserProfile] {
         guard !prefs.order.isEmpty else { return list }
         let saved = Dictionary(prefs.order.enumerated().map { ($1, Double($0)) }, uniquingKeysWith: { a, _ in a })
         var pos = saved
-        for b in list where saved[b.id] == nil && !isVisible(b) {
-            if let first = list.filter({ $0.bundleID == b.bundleID }).compactMap({ saved[$0.id] }).min() { pos[b.id] = first - 0.5 }
+        for b in list where saved[b.id] == nil {
+            let siblings = list.filter { $0.bundleID == b.bundleID && saved[$0.id] != nil }
+            if !isVisible(b) {
+                if let first = siblings.compactMap({ saved[$0.id] }).min() { pos[b.id] = first - 0.5 }
+            } else if let app = siblings.first(where: { $0.withoutProfile && !isVisible($0) }), let at = saved[app.id] {
+                pos[b.id] = at + 0.5
+            }
         }
         return list.enumerated().sorted { a, b in
             switch (pos[a.element.id], pos[b.element.id]) {

@@ -219,12 +219,26 @@ final class BrowserListTests: XCTestCase {
         XCTAssertFalse(list[2].offByDefault)
     }
 
-    func testChromeWithOneProfileIsJustTheApp() {
+    func testChromeSignedInToOneProfileListsItAndHidesItself() {
         let list = entries("com.google.Chrome", .chromium, [profile("Default", "a@example.com")])
-        XCTAssertEqual(list.map(\.id), ["com.google.Chrome"])
+        XCTAssertEqual(list.map(\.id), ["com.google.Chrome", "com.google.Chrome#Default"])
+        XCTAssertTrue(list[0].withoutProfile)
+        XCTAssertTrue(list[0].offByDefault)
+        XCTAssertFalse(list[1].offByDefault)
+        XCTAssertEqual(list[1].detail, "a@example.com")
+    }
+
+    func testBrowserWithOneUnsignedProfileIsJustTheApp() {
+        let list = entries("com.brave.Browser", .chromium, [profile("Default", "Default")])
+        XCTAssertEqual(list.map(\.id), ["com.brave.Browser"])
         XCTAssertFalse(list[0].offByDefault)
         XCTAssertFalse(list[0].withoutProfile)
-        XCTAssertEqual(list[0].detail, "a@example.com")
+    }
+
+    func testSafariIsJustTheApp() {
+        let list = entries("com.apple.Safari", .safari, [])
+        XCTAssertEqual(list.map(\.id), ["com.apple.Safari"])
+        XCTAssertFalse(list[0].offByDefault)
     }
 
     func testFirefoxWithProfilesListsOnlyTheProfiles() {
