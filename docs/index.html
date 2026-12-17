@@ -69,15 +69,15 @@
   .shots figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
   @media (max-width: 760px) { .shots { grid-template-columns: 1fr; } nav a.hide-sm { display: none; } }
 
-  ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; display: grid; gap: 16px; max-width: 720px; }
+  ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; display: grid; gap: 16px; }
   ol.steps li { counter-increment: step; position: relative; padding: 18px 20px 18px 68px; background: var(--card);
                 border: 1px solid var(--line); border-radius: 14px; }
   ol.steps li::before { content: counter(step); position: absolute; left: 20px; top: 16px; width: 32px; height: 32px;
                         border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700;
                         display: grid; place-items: center; font-size: 15px; }
-  .note { margin-top: 20px; max-width: 720px; padding: 16px 20px; border-radius: 14px; background: var(--code); color: var(--muted); font-size: 15px; }
+  .note { margin-top: 20px; padding: 16px 20px; border-radius: 14px; background: var(--code); color: var(--muted); font-size: 15px; }
 
-  details { border-bottom: 1px solid var(--line); padding: 18px 0; max-width: 760px; }
+  details { border-bottom: 1px solid var(--line); padding: 18px 0; }
   summary { cursor: pointer; font-weight: 600; font-size: 18px; list-style: none; }
   summary::-webkit-details-marker { display: none; }
   summary::after { content: "+"; float: right; color: var(--muted); font-weight: 400; }
@@ -129,7 +129,7 @@
       <div class="card"><h3>One key to choose</h3><p>Browsers are numbered <kbd>1</kbd> to <kbd>9</kbd>. Press a number, or type to filter. <kbd>esc</kbd> cancels.</p></div>
       <div class="card"><h3>Apps open in apps</h3><p>Zoom, Figma, Notion, Slack, Teams, Linear, Spotify and more open straight in their app, at <kbd>0</kbd> or automatically.</p></div>
       <div class="card"><h3>Rules when you know</h3><p>Always open a site, or every link from an app, in the same place. No picker for those.</p></div>
-      <div class="card"><h3>Changed your mind?</h3><p><kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd> reopens the last link in another browser. Hold <kbd>⌥</kbd> for a private window.</p></div>
+      <div class="card"><h3>Changed your mind?</h3><p><kbd>⌥ + ⌘ + L</kbd> reopens the last link in another browser. Hold <kbd>⌥</kbd> for a private window.</p></div>
       <div class="card"><h3>Quiet and private</h3><p>Lives in the menu bar, strips tracking parameters, and sends nothing anywhere. It only asks GitHub once a day whether there's a new version.</p></div>
     </div>
   </div>

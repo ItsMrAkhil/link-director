@@ -18,7 +18,7 @@ belongs to. One key, and you're there.
 - **One key to choose:** browsers are numbered 1 to 9, the app for the link is 0. Type to filter, esc to cancel.
 - **Apps open in apps:** Zoom, Figma, Notion, Slack, Teams, Linear, Spotify and more, at key 0 or automatically.
 - **Rules:** always open a site, or every link from an app, in the same place.
-- **Changed your mind?** ⌥⌘L reopens the last link in another browser. Hold ⌥ for a private window.
+- **Changed your mind?** ⌥ + ⌘ + L reopens the last link in another browser. Hold ⌥ for a private window.
 - **Quiet and private:** lives in the menu bar, strips tracking parameters, sends nothing anywhere.
   It only asks GitHub once a day whether there's a new version.
 
