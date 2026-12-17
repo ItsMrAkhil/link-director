@@ -77,10 +77,28 @@ struct StatusMenuView: View {
     @ObservedObject private var store = Store.shared
     let close: () -> Void
 
+    @Environment(\.colorScheme) private var scheme
     private let divider = Color.primary.opacity(0.1)
+
+    /// Buy Me a Coffee. Settings then asks whether they bought one. Not in the App Store build.
+    @ViewBuilder private var coffeeRow: some View {
+        if let support = Distribution.supportURL {
+            MenuRow(title: "Buy Me a Coffee…", icon: Distribution.supportIcon(dark: scheme == .dark)) {
+                run {
+                    NSWorkspace.shared.open(support)
+                    SettingsState.shared.coffee = .asked
+                }
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
+            // At the top, except during the break after someone said they bought one.
+            if !store.prefs.supportOnBreak() {
+                coffeeRow
+                if Distribution.supportURL != nil { line }
+            }
             header
             line
             if let update = store.availableUpdate {
@@ -119,10 +137,13 @@ struct StatusMenuView: View {
                     run { DefaultBrowser.make { store.refreshDefault() } }
                 }
             }
-            MenuRow(title: Updater.shared.isChecking ? "Checking for Updates…" : "Check for Updates…",
-                    enabled: !Updater.shared.isChecking) {
-                run { Updater.shared.check(manual: true) }
+            if !Distribution.isAppStore {
+                MenuRow(title: Updater.shared.isChecking ? "Checking for Updates…" : "Check for Updates…",
+                        enabled: !Updater.shared.isChecking) {
+                    run { Updater.shared.check(manual: true) }
+                }
             }
+            if store.prefs.supportOnBreak() { coffeeRow }
             MenuRow(title: "Settings…", shortcut: "⌘,") { run { SettingsWindow.shared.show() } }
             line
             MenuRow(title: "Quit Link Director", shortcut: "⌘Q") { NSApp.terminate(nil) }

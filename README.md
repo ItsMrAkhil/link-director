@@ -129,6 +129,10 @@ On GitHub: **Actions → Release → Run workflow**, and pick which part of the 
 - Firefox profiles open with `-P`; if that profile is already running elsewhere Firefox may refuse.
 - Developer ID signing and notarisation: releases are unsigned, so macOS asks you to confirm the first launch.
 
+## Support
+
+Link Director is free. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/itsmrakhil).
+
 ## Licence
 
 MIT: see [LICENSE](LICENSE). The picker's tick sound, `Resources/Sounds/tick.mp3`, is Mixkit's

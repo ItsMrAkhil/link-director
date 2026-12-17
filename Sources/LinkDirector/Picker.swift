@@ -170,8 +170,9 @@ final class PickerWindow: NSObject {
         model.onChoose = { [weak self] option, privately in self?.choose(option, privately: privately) }
         model.onCancel = { [weak self] in self?.cancel() }
         model.stopCountdown = { [weak self] in self?.stopCountdown() }
-        model.selectStart(preselect: preselect,
-                          remembered: store.prefs.selectFirst == .lastUsed ? store.prefs.lastUsed[url.siteKey] : nil)
+        // A browser remembered by its plain ID, from before its profiles were listed, means its profile now.
+        let remembered = store.prefs.selectFirst == .lastUsed ? store.prefs.lastUsed[url.siteKey] : nil
+        model.selectStart(preselect: preselect, remembered: remembered.map { store.browser(id: $0)?.id ?? $0 })
         self.model = model
 
         let host = FirstClickHostingView(rootView: PickerView(model: model))

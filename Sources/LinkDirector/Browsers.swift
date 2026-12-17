@@ -36,8 +36,11 @@ enum BrowserFinder {
         "com.apple.TextEdit", "com.barebones.bbedit",
     ]
 
+    /// ~/Library/Application Support, where browsers keep their profiles. Inside the App Store sandbox
+    /// FileManager answers with the app's own container instead, so this starts from the real home folder.
     static var supportDir: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let home = getpwuid(getuid()).flatMap { String(validatingUTF8: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        return URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support", isDirectory: true)
     }
 
     static func engine(for id: String) -> BrowserEngine {
@@ -96,27 +99,22 @@ enum BrowserFinder {
         }.map(\.element)
     }
 
-    /// The rows for one installed browser: the app itself, plus a row per profile when it has profiles
-    /// worth choosing: several of them, or Chromium's one profile when it's signed in to an account.
-    /// Then the app's own row, which opens links without choosing a profile, starts hidden, since the
-    /// profiles cover it; its switch turns it on. With no such profiles the app is the one row, shown.
+    /// The rows for one installed browser. A Chromium browser always has a profile, even when no one is
+    /// signed in, so it gets one row per profile. Firefox does too when it has several. Anything else,
+    /// or a browser whose profiles can't be read yet, is one row for the app itself.
     static func entries(id: String, url: URL, name: String, engine: BrowserEngine, profiles: [FoundProfile],
                         addedByUser: Bool) -> [BrowserProfile] {
         let appOff = offByDefault.contains(id)
-        let signedIn = engine == .chromium && profiles.count == 1 && profiles[0].detail.contains("@")
-        guard profiles.count > 1 || signedIn else {
+        let perProfile = engine == .chromium ? !profiles.isEmpty : profiles.count > 1
+        guard perProfile else {
             return [BrowserProfile(id: id, bundleID: id, appURL: url, appName: name, profileName: nil,
                                    profileDir: nil, detail: "", engine: engine, addedByUser: addedByUser,
                                    offByDefault: appOff)]
         }
-        let app = engine == .chromium
-            ? [BrowserProfile(id: id, bundleID: id, appURL: url, appName: name, profileName: nil, profileDir: nil,
-                              detail: "", engine: engine, addedByUser: addedByUser, offByDefault: true, withoutProfile: true)]
-            : []
-        return app + profiles.map { p in
+        return profiles.map { p in
             BrowserProfile(id: "\(id)#\(p.dir)", bundleID: id, appURL: url, appName: name, profileName: p.name,
                            profileDir: p.dir, detail: p.detail, engine: engine, addedByUser: addedByUser,
-                           offByDefault: appOff || isSpareDefault(p))
+                           offByDefault: appOff || (profiles.count > 1 && isSpareDefault(p)))
         }
     }
 
@@ -131,7 +129,7 @@ enum BrowserFinder {
         /// Chromium's profile folder ("Profile 1"), or the Firefox profile name.
         let dir: String
         let name: String
-        /// The account email, or the profile folder.
+        /// Chromium: the account email, or "Not signed in". Firefox: the profile's folder.
         let detail: String
     }
 
@@ -152,7 +150,7 @@ enum BrowserFinder {
             guard let info = cache[dir] else { return nil }
             if (info["is_ephemeral"] as? Bool) == true { return nil }
             let name = (info["name"] as? String) ?? dir
-            let detail = (info["user_name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? dir
+            let detail = (info["user_name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Not signed in"
             return FoundProfile(dir: dir, name: name, detail: detail)
         }
     }
@@ -252,7 +250,8 @@ enum Opener {
         }
         // A running Chromium browser takes the link and profile straight from us, as it would from a
         // second copy of itself. Starting a second copy instead shows another icon in the Dock.
-        if browser.engine == .chromium, let folder = BrowserFinder.chromiumData[browser.bundleID],
+        // The sandbox doesn't allow the socket, so the App Store build always starts a second copy.
+        if !Distribution.isAppStore, browser.engine == .chromium, let folder = BrowserFinder.chromiumData[browser.bundleID],
            let running = NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).first {
             let dataDir = BrowserFinder.supportDir.appendingPathComponent(folder)
             let program = Bundle(url: browser.appURL)?.executableURL?.path ?? browser.appURL.path
@@ -338,7 +337,8 @@ enum DefaultBrowser {
         return id
     }
 
-    /// macOS shows its own prompt asking the user to confirm.
+    /// macOS shows its own prompt asking the user to confirm. The App Store build can't ask for that,
+    /// so it opens System Settings, where the user picks Link Director as the default web browser.
     static func make(_ done: @escaping () -> Void) {
         if let prev = current { Store.shared.prefs.previousDefault = prev }
         set(Bundle.main.bundleURL, done)
@@ -360,6 +360,11 @@ enum DefaultBrowser {
     }
 
     private static func set(_ app: URL, _ done: @escaping () -> Void) {
+        if Distribution.isAppStore {
+            NSWorkspace.shared.open(Distribution.defaultBrowserSettings)
+            done()
+            return
+        }
         NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: "http") { _ in
             NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: "https") { _ in
                 DispatchQueue.main.async { done() }

@@ -20,7 +20,9 @@ final class Store: ObservableObject {
     private let fileURL: URL
 
     init() {
-        let dir = BrowserFinder.supportDir.appendingPathComponent("Link Director", isDirectory: true)
+        // The app's own Application Support folder: inside its container in the App Store build.
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Link Director", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // LINKDIRECTOR_SETTINGS points at another settings file, for testing.
         fileURL = ProcessInfo.processInfo.environment["LINKDIRECTOR_SETTINGS"].map { URL(fileURLWithPath: $0) }
@@ -54,6 +56,8 @@ final class Store: ObservableObject {
         if prefs.order.isEmpty, !browsers.isEmpty, Set(found.map(\.id)) != Set(browsers.map(\.id)) {
             prefs.order = browsers.map(\.id)
         }
+        var carried = prefs
+        if carried.carryOverToProfiles(of: found) { prefs = carried }
         let list = sorted(found)
         // Publishing redraws every open window; skip it when nothing changed.
         if list != browsers { browsers = list }
@@ -126,23 +130,21 @@ final class Store: ObservableObject {
     private static func demo(_ list: [BrowserProfile]) -> [BrowserProfile] {
         var out: [BrowserProfile] = []
         for b in list where !b.bundleID.lowercased().contains("chrome.for.testing") {
-            // Chrome shows as two sample profiles, Work and Personal, to show what profiles look like,
-            // after Chrome itself, hidden as it is on a Mac with several profiles.
+            // Chrome shows as two sample profiles, Work and Personal, to show what profiles look like.
             if b.bundleID == "com.google.Chrome" {
                 guard !out.contains(where: { $0.bundleID == b.bundleID }) else { continue }
-                out.append(BrowserProfile(id: b.bundleID, bundleID: b.bundleID, appURL: b.appURL, appName: b.appName,
-                                          profileName: nil, profileDir: nil, detail: "", engine: b.engine,
-                                          offByDefault: true, withoutProfile: true))
                 for (dir, name, mail) in [("Profile 1", "Work", "you@acme.example"), ("Profile 2", "Personal", "you@example.com")] {
                     out.append(BrowserProfile(id: "\(b.bundleID)#\(dir)", bundleID: b.bundleID, appURL: b.appURL, appName: b.appName,
                                               profileName: name, profileDir: dir, detail: mail, engine: b.engine))
                 }
                 continue
             }
-            guard b.detail.contains("@") else { out.append(b); continue }
-            out.append(BrowserProfile(id: b.id, bundleID: b.bundleID, appURL: b.appURL, appName: b.appName, profileName: b.profileName,
-                                      profileDir: b.profileDir, detail: "you@example.com", engine: b.engine, addedByUser: b.addedByUser,
-                                      offByDefault: b.offByDefault))
+            // Other browsers keep their rows, but never a real person's profile name or account.
+            guard b.profileName != nil || b.detail.contains("@") else { out.append(b); continue }
+            out.append(BrowserProfile(id: b.id, bundleID: b.bundleID, appURL: b.appURL, appName: b.appName,
+                                      profileName: b.profileName == nil ? nil : "Personal", profileDir: b.profileDir,
+                                      detail: b.detail.contains("@") ? "you@example.com" : b.detail, engine: b.engine,
+                                      addedByUser: b.addedByUser, offByDefault: b.offByDefault))
         }
         return out
     }
@@ -160,8 +162,8 @@ final class Store: ObservableObject {
 
     /// In the order set in Settings; browsers not placed yet keep the order they were found in, after the rest.
     /// Two kinds of newcomer go next to their own browser instead, so no one's number keys move:
-    /// a hidden one (it has no key) just above its browser's rows, and profiles that take over from the
-    /// app's own row, now hidden, in that row's place.
+    /// a hidden one (it has no key) just above its browser's rows, and profiles that replace the
+    /// browser's own row (saved before its profiles were listed) in that row's place.
     private func sorted(_ list: [BrowserProfile]) -> [BrowserProfile] {
         guard !prefs.order.isEmpty else { return list }
         let saved = Dictionary(prefs.order.enumerated().map { ($1, Double($0)) }, uniquingKeysWith: { a, _ in a })
@@ -170,7 +172,7 @@ final class Store: ObservableObject {
             let siblings = list.filter { $0.bundleID == b.bundleID && saved[$0.id] != nil }
             if !isVisible(b) {
                 if let first = siblings.compactMap({ saved[$0.id] }).min() { pos[b.id] = first - 0.5 }
-            } else if let app = siblings.first(where: { $0.withoutProfile && !isVisible($0) }), let at = saved[app.id] {
+            } else if !list.contains(where: { $0.id == b.bundleID }), let at = saved[b.bundleID] {
                 pos[b.id] = at + 0.5
             }
         }
@@ -209,7 +211,13 @@ final class Store: ObservableObject {
         if b.offByDefault { set(b.id, in: \.shown, present: on) }
     }
 
-    func browser(id: String) -> BrowserProfile? { browsers.first { $0.id == id } }
+    /// A browser by ID. A plain bundle ID, saved before Link Director listed that browser's profiles,
+    /// finds its first shown profile, so older rules and choices keep working.
+    func browser(id: String) -> BrowserProfile? {
+        if let b = browsers.first(where: { $0.id == id }) { return b }
+        guard !id.contains("#") else { return nil }
+        return visibleBrowsers.first { $0.bundleID == id } ?? browsers.first { $0.bundleID == id }
+    }
 
     /// Where links go when the picker is off or paused: browser 1.
     var fallback: BrowserProfile? { prefs.fallbackID.flatMap(browser(id:)) ?? visibleBrowsers.first ?? browsers.first }

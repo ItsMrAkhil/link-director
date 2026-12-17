@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Mac App Store build's sandbox. Tools/build-appstore.sh signs with this file. -->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- Expanding short links (a HEAD request) and nothing else. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- Only the one file each browser lists its profiles in, read-only. -->
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+	<array>
+		<string>/Library/Application Support/Google/Chrome/Local State</string>
+		<string>/Library/Application Support/Google/Chrome Beta/Local State</string>
+		<string>/Library/Application Support/Google/Chrome Dev/Local State</string>
+		<string>/Library/Application Support/Google/Chrome Canary/Local State</string>
+		<string>/Library/Application Support/BraveSoftware/Brave-Browser/Local State</string>
+		<string>/Library/Application Support/BraveSoftware/Brave-Browser-Beta/Local State</string>
+		<string>/Library/Application Support/BraveSoftware/Brave-Browser-Nightly/Local State</string>
+		<string>/Library/Application Support/Microsoft Edge/Local State</string>
+		<string>/Library/Application Support/Microsoft Edge Beta/Local State</string>
+		<string>/Library/Application Support/Microsoft Edge Dev/Local State</string>
+		<string>/Library/Application Support/Vivaldi/Local State</string>
+		<string>/Library/Application Support/Chromium/Local State</string>
+		<string>/Library/Application Support/Firefox/profiles.ini</string>
+	</array>
+	<!-- Arc opens private links through AppleScript; macOS still asks the user first. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+	<key>com.apple.security.temporary-exception.apple-events</key>
+	<array>
+		<string>company.thebrowser.Browser</string>
+	</array>
+</dict>
+</plist>

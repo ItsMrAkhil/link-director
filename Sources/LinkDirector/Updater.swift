@@ -21,6 +21,8 @@ final class Updater {
     private var timer: Timer?
 
     func start() {
+        // The App Store updates its own copies.
+        guard !Distribution.isAppStore else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkIfDue() }
         timer = Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { [weak self] _ in self?.checkIfDue() }
         timer?.tolerance = 600
@@ -118,7 +120,7 @@ final class Updater {
 extension Store {
     /// A newer release than this copy, from the last check.
     var availableUpdate: Release? {
-        guard let r = prefs.latestRelease, Updater.isNewer(r.version, than: Updater.currentVersion) else { return nil }
+        guard !Distribution.isAppStore, let r = prefs.latestRelease, Updater.isNewer(r.version, than: Updater.currentVersion) else { return nil }
         return r
     }
 }

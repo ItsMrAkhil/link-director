@@ -10,7 +10,8 @@ enum Snapshot {
         let dir = URL(fileURLWithPath: folder)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // Draw from a copy of the settings, so nothing the views touch is saved to the real file.
-        let real = BrowserFinder.supportDir.appendingPathComponent("Link Director/settings.json")
+        let real = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Link Director/settings.json")
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("linkdirector-snapshot-settings.json")
         try? FileManager.default.removeItem(at: copy)
         try? FileManager.default.copyItem(at: real, to: copy)
@@ -71,6 +72,16 @@ enum Snapshot {
             for tab in SettingsTab.allCases {
                 SettingsState.shared.tab = tab
                 save(SettingsView(), look: look, background: false, to: dir.appendingPathComponent("settings-\(tab.rawValue)-\(name).png"))
+            }
+
+            // The Buy Me a Coffee banner after its button is clicked, and after "Yes, I did".
+            if Distribution.supportURL != nil {
+                SettingsState.shared.tab = .general
+                for step in [SettingsState.CoffeeStep.asked, .thanked] {
+                    SettingsState.shared.coffee = step
+                    save(SettingsView(), look: look, background: false, to: dir.appendingPathComponent("settings-general-coffee-\(step)-\(name).png"))
+                }
+                SettingsState.shared.coffee = .invite
             }
 
             // One browser switched off from its row.

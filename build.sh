@@ -1,5 +1,7 @@
 #!/bin/bash
 # Builds "build/Link Director.app" and signs it for this Mac.
+# APPSTORE=1 builds the Mac App Store version into "build/AppStore/Link Director.app" instead,
+# unsigned: Tools/build-appstore.sh signs and packs it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -8,12 +10,19 @@ if ! swift --version >/dev/null 2>&1; then
   export DEVELOPER_DIR=/Library/Developer/CommandLineTools
 fi
 
-swift build -c release
-
-APP="build/Link Director.app"
+if [ "${APPSTORE:-}" = 1 ]; then
+  # Its own build folder, so switching between the two builds doesn't rebuild everything.
+  swift build -c release -Xswiftc -DAPPSTORE --scratch-path .build-appstore
+  BIN=.build-appstore/release/LinkDirector
+  APP="build/AppStore/Link Director.app"
+else
+  swift build -c release
+  BIN=.build/release/LinkDirector
+  APP="build/Link Director.app"
+fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/LinkDirector "$APP/Contents/MacOS/LinkDirector"
+cp "$BIN" "$APP/Contents/MacOS/LinkDirector"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources/Sounds"
 cp Resources/Sounds/*.mp3 "$APP/Contents/Resources/Sounds/"
@@ -22,6 +31,14 @@ cp Resources/AppIcons/*.png "$APP/Contents/Resources/AppIcons/"
 if [ -f Resources/AppIcon.icns ]; then
   cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
+
+if [ "${APPSTORE:-}" = 1 ]; then
+  echo "Built $APP (not signed yet)"
+  exit 0
+fi
+# The support link's icon: the App Store build has no support link.
+mkdir -p "$APP/Contents/Resources/Support"
+cp Resources/Support/*.png "$APP/Contents/Resources/Support/"
 
 # Ad-hoc signature: fine on this Mac. Use a Developer ID to share the app.
 codesign --force --sign - "$APP"

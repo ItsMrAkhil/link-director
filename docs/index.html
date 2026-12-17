@@ -106,10 +106,58 @@
 
   footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
   footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  /* Buy Me a Coffee, in its own yellow and ink, stuck to the top of the page. */
+  .bmc { display: block; position: sticky; top: 0; z-index: 1000; background: #ffdd00; color: #0d0c22;
+         box-shadow: 0 1px 0 rgba(13,12,34,.12), 0 4px 14px rgba(0,0,0,.18); }
+  /* Links to #features and #install land below the bar, not under it. */
+  html { scroll-padding-top: 72px; }
+  .bmc:hover { text-decoration: none; }
+  .bmc:focus-visible { outline: 3px solid #0d0c22; outline-offset: -3px; }
+  .bmc .wrap { display: flex; align-items: center; gap: 14px; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+  .bmc-cup { width: 22px; height: 32px; flex: none; transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+  .bmc-text { flex: 1; font-size: 15px; line-height: 1.35; }
+  .bmc-text strong { font-weight: 700; }
+  .bmc-btn { position: relative; overflow: hidden; flex: none; display: inline-flex; align-items: center; gap: 8px;
+             background: #0d0c22; color: #fff; font-size: 15px; font-weight: 600; padding: 9px 18px; border-radius: 999px;
+             box-shadow: 0 2px 6px rgba(13,12,34,.25); transition: transform .25s cubic-bezier(.3,1.6,.5,1), box-shadow .25s; }
+  .bmc-btn svg { width: 14px; height: 14px; transition: transform .25s; }
+  .bmc-btn::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 40px; left: -60px;
+                    background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+                    transform: skewX(-20deg); animation: bmc-shine 5s ease-in-out 1s infinite; }
+  @keyframes bmc-shine { 0% { left: -60px; } 22%, 100% { left: calc(100% + 60px); } }
+  .bmc:hover .bmc-btn { transform: scale(1.05); box-shadow: 0 4px 12px rgba(13,12,34,.35); }
+  .bmc:hover .bmc-btn svg { transform: translateX(3px); }
+  .bmc:hover .bmc-cup { transform: rotate(-10deg); }
+  .bmc-short { display: none; }
+  @media (max-width: 960px) {
+    .bmc-long { display: none; }
+    .bmc-short { display: inline; }
+  }
+  @media (max-width: 560px) {
+    .bmc .wrap { gap: 10px; }
+    .bmc-short { display: none; }
+    .bmc-text, .bmc-btn { font-size: 14px; }
+    .bmc-btn { padding: 8px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bmc-btn::after { animation: none; display: none; }
+    .bmc-cup, .bmc-btn, .bmc-btn svg { transition: none; }
+  }
 </style>
-<link rel="stylesheet" href="try/try.css?v=942c2b03">
+<link rel="stylesheet" href="try/try.css?v=deedf762">
 </head>
 <body>
+
+<a class="bmc" href="https://buymeacoffee.com/itsmrakhil">
+  <div class="wrap">
+    <img class="bmc-cup" src="bmc-cup.svg" alt="">
+    <span class="bmc-text"><strong>Enjoying Link Director?</strong>
+      <span class="bmc-long">It’s free, open source and made by one person. A coffee keeps it going.</span>
+      <span class="bmc-short">A coffee keeps it going.</span></span>
+    <span class="bmc-btn">Buy me a coffee
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+  </div>
+</a>
 
 <div class="wrap">
   <header class="nav">
@@ -175,8 +223,7 @@
   <div class="wrap demo-row flip">
     <div class="demo-text">
       <h2>Only the browsers and profiles you use</h2>
-      <p>Every Chrome, Brave, Edge and Vivaldi profile shows up on its own, with its account. Chrome without a profile
-        is there too, switched off until you want it. Switch off the ones you never pick, and the number keys follow.</p>
+      <p>Every Chrome, Brave, Edge and Vivaldi profile shows up on its own, with its account. Switch off the ones you never pick, and the number keys follow.</p>
     </div>
     <div class="demo-box">
       <div class="try-tip" data-tip aria-live="polite"></div>
@@ -213,11 +260,11 @@
 <footer>
   <div class="wrap">
     <span>Link Director · MIT licence</span>
-    <span><a href="https://github.com/ItsMrAkhil/link-director">Source</a> · <a href="https://github.com/ItsMrAkhil/link-director/releases">Releases</a> · <a href="https://github.com/ItsMrAkhil/link-director/issues">Report a problem</a></span>
+    <span><a href="https://github.com/ItsMrAkhil/link-director">Source</a> · <a href="https://github.com/ItsMrAkhil/link-director/releases">Releases</a> · <a href="https://github.com/ItsMrAkhil/link-director/issues">Report a problem</a> · <a href="https://buymeacoffee.com/itsmrakhil">Buy me a coffee</a></span>
   </div>
 </footer>
 
-<script src="try/try.js?v=dbb3e938" defer></script>
+<script src="try/try.js?v=3bf87756" defer></script>
 <script>
   // Point the button straight at the newest .dmg, and show its version.
   fetch("https://api.github.com/repos/ItsMrAkhil/link-director/releases/latest")

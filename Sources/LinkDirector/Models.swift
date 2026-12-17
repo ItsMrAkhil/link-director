@@ -15,12 +15,8 @@ struct BrowserProfile: Identifiable, Hashable {
     let detail: String          // e.g. the profile's account email
     let engine: BrowserEngine
     var addedByUser = false
-    /// Nightly and testing builds, a spare default profile, and the app row of a browser with
-    /// several profiles: left out of the picker until turned on.
+    /// Nightly and testing builds, and a spare default profile: left out of the picker until turned on.
     var offByDefault = false
-    /// The app itself, listed next to its profiles. It opens links without choosing a profile, so the
-    /// browser uses the profile it had open last.
-    var withoutProfile = false
 
     /// "Chrome" rather than "Google Chrome", as the picker shows it.
     var shortName: String {
@@ -241,6 +237,33 @@ struct Prefs: Codable {
     var latestRelease: Release?
     /// The newest version a notice has already announced.
     var notifiedVersion: String?
+    /// Until then the Buy Me a Coffee banner is hidden, after someone said they bought one.
+    var supportHiddenUntil: Date?
+
+    /// How long the banner stays away after "Yes, I did".
+    static let supportBreak: TimeInterval = 30 * 24 * 60 * 60
+
+    /// A browser saved as one row, before Link Director listed its profiles, keeps being hidden, and keeps
+    /// its new-window and private-window choices, once its profiles take over from that row. Only for
+    /// profiles not seen before, so it happens once. Returns whether anything changed.
+    mutating func carryOverToProfiles(of list: [BrowserProfile]) -> Bool {
+        let known = Set(order)
+        let ids = Set(list.map(\.id))
+        var changed = false
+        for (bundle, rows) in Dictionary(grouping: list.filter { $0.profileDir != nil }, by: \.bundleID) {
+            guard known.contains(bundle), !ids.contains(bundle), !rows.contains(where: { known.contains($0.id) }) else { continue }
+            for path in [\Prefs.hidden, \Prefs.newWindow, \Prefs.noPrivate] where self[keyPath: path].contains(bundle) {
+                for r in rows where !self[keyPath: path].contains(r.id) {
+                    self[keyPath: path].append(r.id)
+                    changed = true
+                }
+            }
+        }
+        return changed
+    }
+
+    /// The banner is taking its break.
+    func supportOnBreak(at now: Date = Date()) -> Bool { supportHiddenUntil.map { now < $0 } ?? false }
 
     init() {}
 
@@ -281,5 +304,6 @@ struct Prefs: Codable {
         lastUpdateCheck = o(.lastUpdateCheck)
         latestRelease = o(.latestRelease)
         notifiedVersion = o(.notifiedVersion)
+        supportHiddenUntil = o(.supportHiddenUntil)
     }
 }

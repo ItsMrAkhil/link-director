@@ -10,7 +10,6 @@
   // ---------- Shared bits ----------
 
   const B = {
-    chrome: { name: "Chrome", sub: "Default, no profile", icon: "chrome", priv: true },
     work: { name: "Chrome · Work", short: "Work", sub: "you@acme.example", icon: "chrome", badge: "W", color: "#6b4fd8", priv: true },
     personal: { name: "Chrome · Personal", short: "Personal", sub: "you@example.com", icon: "chrome", badge: "P", color: "#2c7a7b", priv: true },
     safari: { name: "Safari", sub: "Default, no profile", icon: "safari", priv: false },
@@ -50,12 +49,14 @@
         if (picker && picker.m === m) closePicker();
         build(m);
       }
+      // Past 1.15x it stops growing, and sits in the middle of the frame.
       const k = Math.min(1.15, frame.clientWidth / m.L.W);
       stage.style.transform = `scale(${k})`;
+      stage.style.left = Math.max(0, (frame.clientWidth - m.L.W * k) / 2) + "px";
       frame.style.height = m.L.H * k + "px";
     }
     m.point = (e) => { const r = stage.getBoundingClientRect(), k = r.width / m.L.W; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
-    stage.addEventListener("click", () => { if (picker && picker.m === m) closePicker(); });
+    frame.addEventListener("click", () => { if (picker && picker.m === m) closePicker(); });
     new ResizeObserver(fit).observe(frame);
     fit();
     return m;
@@ -305,8 +306,7 @@
 
   (function () {
     const list = [
-      // Chrome itself starts off when it has profiles, as in the app.
-      { k: "chrome", on: false }, { k: "work", on: true }, { k: "personal", on: true },
+      { k: "work", on: true }, { k: "personal", on: true },
       { k: "safari", on: true }, { k: "firefox", on: true }, { k: "arc", on: false },
     ];
     const URL3 = "https://github.com/ItsMrAkhil/link-director";

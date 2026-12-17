@@ -194,13 +194,13 @@ final class BrowserListTests: XCTestCase {
     }
 
     func testUnusedDefaultProfileIsOffByDefault() {
-        XCTAssertTrue(BrowserFinder.isSpareDefault(profile("Default", "Default")))
+        XCTAssertTrue(BrowserFinder.isSpareDefault(profile("Default", "Not signed in")))
         XCTAssertTrue(BrowserFinder.isSpareDefault(profile("default", "cp1jv0o7.default")))
     }
 
     func testSignedInDefaultProfileStaysOn() {
         XCTAssertFalse(BrowserFinder.isSpareDefault(profile("Default", "someone@example.com")))
-        XCTAssertFalse(BrowserFinder.isSpareDefault(profile("Profile 1", "Profile 1")))
+        XCTAssertFalse(BrowserFinder.isSpareDefault(profile("Profile 1", "Not signed in")))
         XCTAssertFalse(BrowserFinder.isSpareDefault(profile("default-default", "vxivpsga.default-default")))
     }
 
@@ -209,30 +209,57 @@ final class BrowserListTests: XCTestCase {
                               profiles: profiles, addedByUser: false)
     }
 
-    func testChromeWithProfilesKeepsItselfButHidden() {
+    func testHiddenBrowserStaysHiddenWhenItsProfileIsListed() {
+        var prefs = Prefs()
+        prefs.order = ["com.google.Chrome#Profile 1", "com.brave.Browser"]
+        prefs.hidden = ["com.brave.Browser"]
+        prefs.newWindow = ["com.brave.Browser"]
+        let list = entries("com.brave.Browser", .chromium, [profile("Default", "Not signed in")])
+            + entries("com.google.Chrome", .chromium, [profile("Profile 1", "a@example.com"), profile("Profile 2", "b@example.com")])
+        XCTAssertTrue(prefs.carryOverToProfiles(of: list))
+        XCTAssertTrue(prefs.hidden.contains("com.brave.Browser#Default"))
+        XCTAssertTrue(prefs.newWindow.contains("com.brave.Browser#Default"))
+        // Chrome's profiles were already known, so nothing of Chrome's moves; and it happens once.
+        XCTAssertFalse(prefs.hidden.contains { $0.hasPrefix("com.google.Chrome") })
+        XCTAssertFalse(prefs.carryOverToProfiles(of: list))
+    }
+
+    func testSupportBannerBreakLastsUntilItsDate() {
+        var prefs = Prefs()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(prefs.supportOnBreak(at: now))
+        prefs.supportHiddenUntil = now.addingTimeInterval(Prefs.supportBreak)
+        XCTAssertTrue(prefs.supportOnBreak(at: now.addingTimeInterval(29 * 24 * 60 * 60)))
+        XCTAssertFalse(prefs.supportOnBreak(at: now.addingTimeInterval(Prefs.supportBreak)))
+        // Survives a save and load.
+        let back = try! JSONDecoder().decode(Prefs.self, from: JSONEncoder().encode(prefs))
+        XCTAssertEqual(back.supportHiddenUntil, prefs.supportHiddenUntil)
+    }
+
+    func testChromeListsEachProfile() {
         let list = entries("com.google.Chrome", .chromium, [profile("Profile 1", "a@example.com"), profile("Profile 2", "b@example.com")])
-        XCTAssertEqual(list.map(\.id), ["com.google.Chrome", "com.google.Chrome#Profile 1", "com.google.Chrome#Profile 2"])
-        XCTAssertTrue(list[0].withoutProfile)
-        XCTAssertNil(list[0].profileDir)
-        XCTAssertTrue(list[0].offByDefault)
-        XCTAssertFalse(list[1].offByDefault)
-        XCTAssertFalse(list[2].offByDefault)
+        XCTAssertEqual(list.map(\.id), ["com.google.Chrome#Profile 1", "com.google.Chrome#Profile 2"])
+        XCTAssertFalse(list.contains { $0.offByDefault })
     }
 
-    func testChromeSignedInToOneProfileListsItAndHidesItself() {
+    func testChromeWithOneProfileListsIt() {
         let list = entries("com.google.Chrome", .chromium, [profile("Default", "a@example.com")])
-        XCTAssertEqual(list.map(\.id), ["com.google.Chrome", "com.google.Chrome#Default"])
-        XCTAssertTrue(list[0].withoutProfile)
-        XCTAssertTrue(list[0].offByDefault)
-        XCTAssertFalse(list[1].offByDefault)
-        XCTAssertEqual(list[1].detail, "a@example.com")
+        XCTAssertEqual(list.map(\.id), ["com.google.Chrome#Default"])
+        XCTAssertEqual(list[0].detail, "a@example.com")
+        XCTAssertFalse(list[0].offByDefault)
     }
 
-    func testBrowserWithOneUnsignedProfileIsJustTheApp() {
-        let list = entries("com.brave.Browser", .chromium, [profile("Default", "Default")])
-        XCTAssertEqual(list.map(\.id), ["com.brave.Browser"])
+    func testOnlyProfileStaysOnEvenWhenNotSignedIn() {
+        // Chromium makes a "Default" profile on first launch; when it's the only one, it's the one to use.
+        let list = entries("com.brave.Browser", .chromium, [profile("Default", "Not signed in")])
+        XCTAssertEqual(list.map(\.id), ["com.brave.Browser#Default"])
         XCTAssertFalse(list[0].offByDefault)
-        XCTAssertFalse(list[0].withoutProfile)
+    }
+
+    func testChromiumWithUnreadableProfilesIsTheApp() {
+        let list = entries("com.google.Chrome", .chromium, [])
+        XCTAssertEqual(list.map(\.id), ["com.google.Chrome"])
+        XCTAssertNil(list[0].profileDir)
     }
 
     func testSafariIsJustTheApp() {
@@ -241,10 +268,14 @@ final class BrowserListTests: XCTestCase {
         XCTAssertFalse(list[0].offByDefault)
     }
 
+    func testFirefoxWithOneProfileIsTheApp() {
+        let list = entries("org.mozilla.firefox", .firefox, [profile("default-release", "x.default-release")])
+        XCTAssertEqual(list.map(\.id), ["org.mozilla.firefox"])
+    }
+
     func testFirefoxWithProfilesListsOnlyTheProfiles() {
         let list = entries("org.mozilla.firefox", .firefox, [profile("default-release", "x.default-release"), profile("work", "y.work")])
-        XCTAssertFalse(list.contains { $0.withoutProfile })
-        XCTAssertEqual(list.count, 2)
+        XCTAssertEqual(list.map(\.id), ["org.mozilla.firefox#default-release", "org.mozilla.firefox#work"])
     }
 
     func testNightlyAndTestingBuildsAreOffByDefault() {

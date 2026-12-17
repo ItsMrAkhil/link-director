@@ -10,6 +10,24 @@ enum SettingsTab: String, CaseIterable {
 final class SettingsState: ObservableObject {
     static let shared = SettingsState()
     @Published var tab: SettingsTab = .general
+    /// Where the Buy Me a Coffee banner is: inviting, asking whether they bought one, or saying thanks.
+    @Published var coffee: CoffeeStep = .invite
+
+    enum CoffeeStep { case invite, asked, thanked }
+
+    /// "Yes, I did": hide the banner for a while, after a moment to say thanks.
+    func thank() {
+        Store.shared.prefs.supportHiddenUntil = Date().addingTimeInterval(Prefs.supportBreak)
+        withAnimation(.easeInOut(duration: 0.2)) { coffee = .thanked }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            withAnimation(.easeInOut(duration: 0.3)) { self?.coffee = .invite }
+        }
+    }
+
+    /// Whether the banner shows: unless it's on its break, but still while saying thanks.
+    func showsSupport(_ prefs: Prefs) -> Bool {
+        Distribution.supportURL != nil && (!prefs.supportOnBreak() || coffee == .thanked)
+    }
 }
 
 final class SettingsWindow: NSObject, NSWindowDelegate {
@@ -69,10 +87,12 @@ final class SettingsHostingView: NSHostingView<SettingsView> {
 
 struct SettingsView: View {
     @ObservedObject private var state = SettingsState.shared
+    @ObservedObject private var store = Store.shared
 
     var body: some View {
         VStack(spacing: 0) {
             topBar.zIndex(1)
+            if let support = Distribution.supportURL, state.showsSupport(store.prefs) { SupportBanner(url: support) }
             Group {
                 switch state.tab {
                 case .general: GeneralPage()
@@ -191,6 +211,131 @@ struct TabGlyph: View {
 }
 
 // MARK: - Shared pieces
+
+/// Buy Me a Coffee, in its own yellow, across the top of every Settings page. Not in the App Store build.
+/// After the button is clicked it asks whether they bought one; "Yes, I did" thanks them and hides it
+/// for `Prefs.supportBreak`. The app can't see payments, so it takes their word for it.
+struct SupportBanner: View {
+    let url: URL
+    @ObservedObject private var state = SettingsState.shared
+    @State private var hover = false
+    @State private var shine = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Buy Me a Coffee's yellow and ink. The same in dark mode: it's their brand, and it stands out there too.
+    private static let yellow = Color(red: 1, green: 0xDD / 255, blue: 0)
+    private static let ink = Color(red: 0x0D / 255, green: 0x0C / 255, blue: 0x22 / 255)
+
+    var body: some View {
+        Group {
+            switch state.coffee {
+            case .invite: invite
+            case .asked:
+                strip {
+                    message("Thanks for stopping by!", "Did you buy a coffee?")
+                    Spacer(minLength: 8)
+                    Button("Not yet") { withAnimation(.easeInOut(duration: 0.2)) { state.coffee = .invite } }
+                        .buttonStyle(.plain).font(.system(size: 13, weight: .medium)).foregroundStyle(Self.ink)
+                        .padding(.horizontal, 10).frame(height: 32).contentShape(Rectangle()).pointerCursor()
+                    Button { state.thank() } label: { pill("Yes, I did", arrow: false) }
+                        .buttonStyle(.plain).pointerCursor()
+                }
+            case .thanked:
+                strip {
+                    message("Thank you so much!", "It really helps. This banner will take a 30-day break.")
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .transition(.opacity)
+    }
+
+    /// The first look: the whole strip opens the page.
+    private var invite: some View {
+        Button {
+            NSWorkspace.shared.open(url)
+            withAnimation(.easeInOut(duration: 0.2)) { state.coffee = .asked }
+        } label: {
+            strip {
+                message("Enjoying Link Director?", "It’s free, open source and made by one person. A coffee keeps it going.")
+                Spacer(minLength: 8)
+                pill("Buy me a coffee", arrow: true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointerCursor()
+        .onHover { on in withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { hover = on } }
+        .help("Opens buymeacoffee.com")
+        .accessibilityLabel("Buy me a coffee")
+        .task {
+            // A light sweeps across the button every few seconds, to catch the eye.
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                var reset = Transaction()
+                reset.disablesAnimations = true
+                withTransaction(reset) { shine = false }
+                withAnimation(.easeInOut(duration: 1.1)) { shine = true }
+            }
+        }
+    }
+
+    private func strip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 12) {
+            cup.frame(width: 26, height: 26)
+            content()
+        }
+        .padding(.horizontal, PageInset.side)
+        .frame(maxWidth: .infinity)
+        .frame(height: 50)
+        .background(Self.yellow)
+    }
+
+    private func message(_ title: String, _ detail: String) -> some View {
+        Text("\(Text(title).fontWeight(.bold)) \(detail)")
+            .font(.system(size: 13))
+            .foregroundStyle(Self.ink)
+            .lineLimit(1).minimumScaleFactor(0.85)
+    }
+
+    @ViewBuilder private var cup: some View {
+        if let icon = Distribution.supportIcon(dark: false) {
+            Image(nsImage: icon).resizable().interpolation(.high)
+                .rotationEffect(.degrees(hover ? -10 : 0))
+        } else {
+            Image(systemName: "cup.and.saucer.fill").font(.system(size: 18)).foregroundStyle(Self.ink)
+        }
+    }
+
+    private func pill(_ title: String, arrow: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(title).font(.system(size: 13, weight: .semibold))
+            if arrow {
+                Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold))
+                    .offset(x: hover ? 3 : 0)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .frame(height: 32)
+        .background(Capsule().fill(Self.ink))
+        .overlay {
+            if arrow {
+                GeometryReader { g in
+                    LinearGradient(colors: [.clear, .white.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 40)
+                        .rotationEffect(.degrees(20))
+                        .offset(x: shine ? g.size.width + 40 : -80)
+                }
+                .clipShape(Capsule())
+                .allowsHitTesting(false)
+            }
+        }
+        .shadow(color: Self.ink.opacity(hover && arrow ? 0.35 : 0.2), radius: hover && arrow ? 6 : 3, y: 2)
+        .scaleEffect(hover && arrow ? 1.05 : 1)
+    }
+}
 
 struct PageTitle: View {
     let title: String
@@ -313,6 +458,10 @@ struct GeneralPage: View {
         VStack(alignment: .leading, spacing: 16) {
             PageTitle(title: "General")
             banner
+                // The default browser can change in System Settings: look again when you come back.
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    store.refreshDefault()
+                }
             HStack(alignment: .top, spacing: 16) {
                 pickerSection.frame(maxWidth: .infinity)
                 VStack(spacing: 16) {
@@ -329,7 +478,11 @@ struct GeneralPage: View {
     @ViewBuilder private var banner: some View {
         if store.isDefaultBrowser {
             Banner(ok: true, title: "Link Director is your default browser.", detail: " Links from every app come here first.") {
-                if let prev = DefaultBrowser.previous {
+                if Distribution.isAppStore {
+                    PlainButton(title: "Change in System Settings…", height: 26) {
+                        NSWorkspace.shared.open(Distribution.defaultBrowserSettings)
+                    }
+                } else if let prev = DefaultBrowser.previous {
                     PlainButton(title: "Give it back to \(prev.name)", height: 26) {
                         DefaultBrowser.giveBack { store.refreshDefault() }
                     }
@@ -337,8 +490,10 @@ struct GeneralPage: View {
             }
         } else {
             Banner(ok: false, title: "Link Director isn’t your default browser.",
-                   detail: " Links from other apps reach the picker only once it is.") {
-                PlainButton(title: "Make Default…", primary: true, height: 26) {
+                   detail: Distribution.isAppStore
+                       ? " In System Settings, choose Link Director as the default web browser."
+                       : " Links from other apps reach the picker only once it is.") {
+                PlainButton(title: Distribution.isAppStore ? "Open System Settings…" : "Make Default…", primary: true, height: 26) {
                     DefaultBrowser.make { store.refreshDefault() }
                 }
             }
@@ -411,16 +566,19 @@ struct GeneralPage: View {
             SettingRow(title: "Appearance") {
                 Seg(options: Appearance.allCases.map { ($0, $0.label) }, value: $store.prefs.appearance)
             }
-            SettingRow(title: "Check for updates", detail: updateDetail) {
-                if let update = store.availableUpdate {
-                    PlainButton(title: "Download", primary: true, height: 24) { NSWorkspace.shared.open(update.url) }
-                } else {
-                    PlainButton(title: Updater.shared.isChecking ? "Checking…" : "Check Now", height: 24) {
-                        Updater.shared.check(manual: true)
+            // The App Store updates its own copies.
+            if !Distribution.isAppStore {
+                SettingRow(title: "Check for updates", detail: updateDetail) {
+                    if let update = store.availableUpdate {
+                        PlainButton(title: "Download", primary: true, height: 24) { NSWorkspace.shared.open(update.url) }
+                    } else {
+                        PlainButton(title: Updater.shared.isChecking ? "Checking…" : "Check Now", height: 24) {
+                            Updater.shared.check(manual: true)
+                        }
+                        .disabled(Updater.shared.isChecking)
                     }
-                    .disabled(Updater.shared.isChecking)
+                    LDSwitch(isOn: $store.prefs.checkForUpdates).help("Check once a day")
                 }
-                LDSwitch(isOn: $store.prefs.checkForUpdates).help("Check once a day")
             }
             SettingRow(title: "Reopen last link in another browser") {
                 Text("⌥⌘L").font(.system(size: 12, weight: .semibold)).tracking(0.5)
@@ -606,7 +764,6 @@ struct BrowsersPage: View {
             if let dir = b.profileDir {
                 return "\(b.appName) · profile “\(dir)”" + (b.detail.contains("@") ? " · \(b.detail)" : "")
             }
-            if b.withoutProfile { return "\(b.appName) · no profile chosen, so \(b.shortName) uses the one open last" }
             return "\(b.appName) · no profile" + (b.detail.contains("@") ? " · \(b.detail)" : "")
         case .firefox:
             return b.profileDir.map { "\(b.appName) · profile “\($0)”" } ?? "\(b.appName) · no profile"
