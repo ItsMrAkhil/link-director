@@ -177,7 +177,14 @@ final class Store: ObservableObject {
         !prefs.hidden.contains(b.id) && (!b.offByDefault || prefs.shown.contains(b.id))
     }
 
+    /// True for the only browser still in the picker, which can't be hidden.
+    func isLastVisible(_ b: BrowserProfile) -> Bool {
+        isVisible(b) && visibleBrowsers.count == 1
+    }
+
     func setVisible(_ b: BrowserProfile, _ on: Bool) {
+        // Keep at least one browser in the picker, or every link would open an empty one.
+        if !on && isLastVisible(b) { return }
         set(b.id, in: \.hidden, present: !on)
         if b.offByDefault { set(b.id, in: \.shown, present: on) }
     }

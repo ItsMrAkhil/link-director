@@ -73,6 +73,14 @@ enum Snapshot {
                 save(SettingsView(), look: look, background: false, to: dir.appendingPathComponent("settings-\(tab.rawValue)-\(name).png"))
             }
 
+            // One browser switched off from its row.
+            if let b = store.browsers.last {
+                store.setVisible(b, false)
+                SettingsState.shared.tab = .browsers
+                save(SettingsView(), look: look, background: false, to: dir.appendingPathComponent("settings-browsers-hidden-\(name).png"))
+                store.setVisible(b, true)
+            }
+
             // With a newer release waiting, as after an update check.
             let latest = store.prefs.latestRelease
             store.prefs.latestRelease = Release(version: "9.0.0", url: Updater.releasesPage)

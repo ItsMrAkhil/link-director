@@ -521,7 +521,7 @@ struct BrowsersPage: View {
                 }
                 .disabled(!(selected?.addedByUser ?? false))
                 .opacity(selected?.addedByUser ?? false ? 1 : 0.45)
-                .help("Remove a browser you added. To leave out a found one, turn off Show in picker.")
+                .help("Remove a browser you added. To leave out a found one, turn off its switch.")
                 Spacer()
                 PlainButton(title: "Scan now", height: 24) { store.refreshBrowsers() }
                     .help("Link Director also checks for new browsers and profiles every minute")
@@ -533,32 +533,54 @@ struct BrowsersPage: View {
     private func row(_ b: BrowserProfile, first: Bool) -> some View {
         let on = b.id == selected?.id
         let shown = store.isVisible(b)
+        let locked = store.isLastVisible(b)
         return HStack(spacing: 10) {
-            Canvas { ctx, _ in
-                for (x, y) in [(3.0, 3.0), (7.0, 3.0), (3.0, 7.0), (7.0, 7.0), (3.0, 11.0), (7.0, 11.0)] {
-                    ctx.fill(Path(ellipseIn: CGRect(x: (x - 1.2) * 0.8, y: (y - 1.2) * 0.857, width: 1.92, height: 2.06)),
-                             with: .color(on ? Color.white.opacity(0.7) : T.grip))
+            // Everything but the switch drags, so pressing the switch never starts a reorder.
+            HStack(spacing: 10) {
+                Canvas { ctx, _ in
+                    for (x, y) in [(3.0, 3.0), (7.0, 3.0), (3.0, 7.0), (7.0, 7.0), (3.0, 11.0), (7.0, 11.0)] {
+                        ctx.fill(Path(ellipseIn: CGRect(x: (x - 1.2) * 0.8, y: (y - 1.2) * 0.857, width: 1.92, height: 2.06)),
+                                 with: .color(on ? Color.white.opacity(0.7) : T.grip))
+                    }
                 }
-            }
-            .frame(width: 8, height: 12)
-            SettingsKey(key: store.numberKey(for: b), selected: on)
-            BadgedIcon(icon: b.icon, badge: store.badge(for: b), badgeColor: store.badgeColor(for: b),
-                       size: 24, ring: on ? T.accent : T.window)
-                .opacity(shown ? 1 : 0.45)
-            Text(store.name(for: b)).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                .frame(width: 8, height: 12)
+                SettingsKey(key: store.numberKey(for: b), selected: on)
+                BadgedIcon(icon: b.icon, badge: store.badge(for: b), badgeColor: store.badgeColor(for: b),
+                           size: 28, ring: on ? T.accent : T.window)
+                    .opacity(shown ? 1 : 0.45)
+                // The name, with the profile's account or what the browser supports under it.
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(store.name(for: b)).font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1).truncationMode(.tail)
+                    let m = meta(b)
+                    if !m.isEmpty {
+                        Text(m).font(.system(size: 11)).lineLimit(1).truncationMode(.tail)
+                            .foregroundStyle(on ? Color.white.opacity(0.85) : T.secondary)
+                    }
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(meta(b)).font(.system(size: 11)).lineLimit(1)
-                .foregroundStyle(on ? Color.white.opacity(0.88) : T.secondary)
+            }
+            .contentShape(Rectangle())
+            .onDrag { dragging = b.id; selectedID = b.id; return NSItemProvider(object: b.id as NSString) }
+            // Show or hide right from the list. On the blue selected row the switch turns white
+            // with a blue knob, so on and off stay easy to tell apart.
+            LDSwitch(isOn: Binding(get: { store.isVisible(b) }, set: { store.setVisible(b, $0) }), small: true,
+                     onTint: on ? Color.white : nil, offTint: on ? Color.black.opacity(0.25) : nil,
+                     knobTint: on && shown ? T.accent : nil)
+                .disabled(locked)
+                .opacity(locked ? 0.5 : 1)
+                .help(locked ? "At least one browser stays in the picker."
+                      : shown ? "Shown in the picker. Turn off to hide it." : "Hidden from the picker. Turn on to show it.")
+                .accessibilityLabel("Show \(store.name(for: b)) in the picker")
         }
         .foregroundStyle(on ? Color.white : (shown ? T.text : T.muted))
         .padding(.horizontal, 12)
-        .frame(height: 42)
+        .frame(height: 50)
         .background(on ? T.accent : Color.clear)
         .hairline(.top, on ? T.accent : T.divider, hidden: first)
         .contentShape(Rectangle())
         .onTapGesture { selectedID = b.id }
         .pointerCursor()
-        .onDrag { dragging = b.id; selectedID = b.id; return NSItemProvider(object: b.id as NSString) }
         .onDrop(of: [.text], delegate: ReorderDrop(item: b.id, dragging: $dragging) { from, to in
             guard let f = store.browsers.firstIndex(where: { $0.id == from }),
                   let t = store.browsers.firstIndex(where: { $0.id == to }) else { return }
@@ -567,7 +589,6 @@ struct BrowsersPage: View {
     }
 
     private func meta(_ b: BrowserProfile) -> String {
-        if !store.isVisible(b) { return "Hidden" }
         if b.addedByUser { return "Added by you" }
         switch b.engine {
         case .safari: return "Profiles not supported"
@@ -656,10 +677,6 @@ struct BrowsersPage: View {
                             }
                             .padding(.leading, 4)
                         }
-                    }
-                    GridRow {
-                        fieldLabel("Show in picker")
-                        LDSwitch(isOn: Binding(get: { store.isVisible(b) }, set: { store.setVisible(b, $0) }))
                     }
                 }
                 Spacer(minLength: 0)

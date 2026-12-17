@@ -141,13 +141,17 @@ extension View {
 struct LDSwitch: View {
     @Binding var isOn: Bool
     var small = false
+    /// Track colours for a switch drawn on a coloured background, such as a selected row.
+    var onTint: Color? = nil
+    var offTint: Color? = nil
+    var knobTint: Color? = nil
 
     var body: some View {
         let w: CGFloat = small ? 30 : 34, h: CGFloat = small ? 18 : 20, k: CGFloat = small ? 14 : 16
         Button { isOn.toggle() } label: {
             ZStack(alignment: isOn ? .trailing : .leading) {
-                Capsule().fill(isOn ? T.accent : T.switchOff)
-                Circle().fill(Color.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+                Capsule().fill(isOn ? (onTint ?? T.accent) : (offTint ?? T.switchOff))
+                Circle().fill(knobTint ?? Color.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
                     .frame(width: k, height: k).padding(2)
             }
             .frame(width: w, height: h)
