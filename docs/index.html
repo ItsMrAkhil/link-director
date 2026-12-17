@@ -12,7 +12,7 @@
 <meta property="og:image" content="https://itsmrakhil.github.io/link-director/social-preview.png">
 <meta property="og:url" content="https://itsmrakhil.github.io/link-director/">
 <meta name="twitter:card" content="summary_large_image">
-<!-- The feature icons are from Hugeicons free (@hugeicons/core-free-icons 4.5.0,
+<!-- The feature and demo icons are from Hugeicons free (@hugeicons/core-free-icons 4.5.0,
      https://github.com/hugeicons/hugeicons), used under the MIT License:
 
      Copyright (c) 2025 Hugeicons
@@ -110,6 +110,7 @@
   footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
   footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 </style>
+<link rel="stylesheet" href="try/try.css">
 </head>
 <body>
 
@@ -134,12 +135,15 @@
     <div class="fine"><span id="version">Latest version</span> · macOS 13 or later · Free and open source (MIT)</div>
   </div>
 
-  <div class="demo">
-    <video autoplay muted loop playsinline poster="demo-still.png" aria-label="Clicking a link shows the picker, pressing 1 opens it in Chrome · Work, and a Zoom link opens straight in Zoom">
-      <source src="demo.mp4" type="video/mp4">
-      <img src="demo.gif" alt="Link Director demo">
-    </video>
+  <div class="try-head">
+    <div class="tip" id="try-tip" aria-live="polite"></div>
+    <button class="try-reset" id="try-reset" type="button" aria-label="Reset the demo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M20.0092 2V5.13219C20.0092 5.42605 19.6418 5.55908 19.4537 5.33333C17.6226 3.2875 14.9617 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg> Reset</button>
   </div>
+  <div class="try-frame" style="height:600px">
+    <div id="ld-try" class="try-stage"></div>
+    <noscript><div class="try-noscript"><img src="demo.gif" alt="Link Director demo" style="width:100%"></div></noscript>
+  </div>
+</div>
 </div>
 
 <section id="features">
@@ -201,6 +205,7 @@
   </div>
 </footer>
 
+<script src="try/try.js" defer></script>
 <script>
   // Point the button straight at the newest .dmg, and show its version.
   fetch("https://api.github.com/repos/ItsMrAkhil/link-director/releases/latest")
