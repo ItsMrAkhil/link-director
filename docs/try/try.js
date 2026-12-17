@@ -103,9 +103,13 @@
         ${o.t.app ? `<span class="t-pill">App</span>` : alt && o.t.priv ? `<span class="t-pill">Private</span>` : ""}
       </button>`).join("");
   }
+  // Moves the highlight without rebuilding the picker, so it doesn't replay its opening animation.
+  function paintSel() {
+    picker.m.stage.querySelectorAll(".t-picker .t-row").forEach((r) => r.classList.toggle("sel", +r.dataset.i === picker.sel));
+  }
   function renderPicker() {
     const p = picker, m = p.m;
-    m.stage.querySelector(".t-picker")?.remove();
+    const old = m.stage.querySelector(".t-picker");
     const list = shown();
     if (p.sel >= list.length) p.sel = Math.max(0, list.length - 1);
     const keys = p.opts.map((o) => +o.key);
@@ -124,6 +128,8 @@
         <div class="t-hints"><span><kbd>${Math.min(...keys)}-${Math.max(...keys)}</kbd> open</span><span><kbd>↩</kbd> open selected</span><span><kbd>⌥</kbd> private</span></div>
       </div>`);
     el.style.width = p.width + "px";
+    // Only the first render pops in; later ones (typing, holding Option) swap in place.
+    if (old) { el.classList.add("settled"); old.remove(); }
     m.stage.append(el);
     const ht = el.offsetHeight;
     el.style.left = Math.max(12, Math.min(p.x - 40, m.L.W - p.width - 12)) + "px";
@@ -131,7 +137,6 @@
     el.addEventListener("click", (e) => e.stopPropagation());
     el.querySelector("[data-close]").addEventListener("click", closePicker);
     el.querySelectorAll(".t-row").forEach((b) => {
-      b.addEventListener("mouseenter", () => { p.sel = +b.dataset.i; el.querySelectorAll(".t-row").forEach((r) => r.classList.toggle("sel", r === b)); });
       b.addEventListener("click", (e) => choose(shown()[+b.dataset.i], e.altKey || p.alt));
     });
   }
@@ -144,7 +149,7 @@
     if (e.key === "Alt") { if (!picker.alt) { picker.alt = true; renderPicker(); } return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (list.length) picker.sel = (picker.sel + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length;
-      renderPicker(); e.preventDefault(); return;
+      paintSel(); e.preventDefault(); return;
     }
     if (e.key === "Enter") { if (list[picker.sel]) choose(list[picker.sel], e.altKey); e.preventDefault(); return; }
     const d = /^Digit(\d)$/.exec(e.code);
@@ -154,6 +159,16 @@
   });
   document.addEventListener("keyup", (e) => { if (e.key === "Alt" && picker && picker.alt) { picker.alt = false; renderPicker(); } });
   window.addEventListener("blur", () => { if (picker && picker.alt) { picker.alt = false; renderPicker(); } });
+  // The mouse selects a row only when it really moves. Browsers also send hover events when the
+  // rows change under a still cursor, which would undo what the arrow keys just picked.
+  let ptr = { x: NaN, y: NaN };
+  document.addEventListener("mousemove", (e) => {
+    if (e.clientX === ptr.x && e.clientY === ptr.y) return;
+    ptr = { x: e.clientX, y: e.clientY };
+    if (!picker || !(e.target instanceof Element)) return;
+    const row = e.target.closest(".t-picker:not(.t-preview) .t-row");
+    if (row && picker.m.stage.contains(row) && +row.dataset.i !== picker.sel) { picker.sel = +row.dataset.i; paintSel(); }
+  });
 
   // ---------- Where a link ends up ----------
 

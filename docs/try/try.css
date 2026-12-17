@@ -64,6 +64,7 @@
 .t-picker { position: absolute; z-index: 40; border-radius: 20px; background: rgba(44, 44, 48, 0.97);
             box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.1); overflow: hidden;
             backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); animation: t-pop 0.16s ease-out; }
+.t-picker.settled { animation: none; }
 @keyframes t-pop { from { opacity: 0; transform: scale(0.96) translateY(-4px); } to { opacity: 1; transform: none; } }
 .t-ph { padding: 14px 16px 12px; }
 .t-from { display: flex; align-items: center; gap: 8px; color: #a8a8ad; font-size: 13px; }
@@ -88,7 +89,6 @@
 .t-label::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.08); }
 .t-rows { padding: 2px 8px 8px; }
 .t-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 11px; text-align: left; }
-.t-row:hover { background: rgba(255, 255, 255, 0.05); }
 .t-row.sel { background: #2f6fed; }
 .t-key { flex: none; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 12.5px; font-weight: 700;
          background: #1c1c1f; border: 1px solid rgba(255, 255, 255, 0.08); }
@@ -170,7 +170,6 @@
 .t-li.off .t-ico, .t-li.off .t-rt { opacity: 0.4; }
 .t-preview { animation: none; }
 .t-preview .t-row { cursor: default; }
-.t-preview .t-row:hover { background: none; }
 .t-row.fresh { animation: t-fresh 1.2s ease-out; }
 @keyframes t-fresh { 0% { background: rgba(47, 111, 237, 0.55); } 100% { background: transparent; } }
 
