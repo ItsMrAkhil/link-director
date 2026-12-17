@@ -87,10 +87,7 @@
         border-bottom-width: 2px; border-radius: 6px; padding: 3px 7px; color: var(--text); }
 
   /* Columns follow each image's width/height (904×1086 and 1880×1280), so both are the same height. */
-  .shots { display: grid; grid-template-columns: 0.8324fr 1.4688fr; gap: 24px; align-items: start; }
-  .shots img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
-  .shots figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
-  @media (max-width: 760px) { .shots { grid-template-columns: 1fr; } nav a.hide-sm { display: none; } }
+  @media (max-width: 760px) { nav a.hide-sm { display: none; } }
 
   ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; display: grid; gap: 16px; }
   ol.steps li { counter-increment: step; position: relative; padding: 18px 20px 18px 68px; background: var(--card);
@@ -135,13 +132,11 @@
     <div class="fine"><span id="version">Latest version</span> · macOS 13 or later · Free and open source (MIT)</div>
   </div>
 
-  <div class="try-head">
-    <div class="tip" id="try-tip" aria-live="polite"></div>
-    <button class="try-reset" id="try-reset" type="button" aria-label="Reset the demo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M20.0092 2V5.13219C20.0092 5.42605 19.6418 5.55908 19.4537 5.33333C17.6226 3.2875 14.9617 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg> Reset</button>
-  </div>
-  <div class="try-frame" style="height:600px">
-    <div id="ld-try" class="try-stage"></div>
-    <noscript><div class="try-noscript"><img src="demo.gif" alt="Link Director demo" style="width:100%"></div></noscript>
+  <div class="try">
+    <div class="try-tip" data-tip aria-live="polite"></div>
+    <div class="try-frame" id="try-pick">
+      <noscript><div class="try-noscript"><img src="demo.gif" alt="Link Director demo"></div></noscript>
+    </div>
   </div>
 </div>
 </div>
@@ -162,18 +157,35 @@
   </div>
 </section>
 
-<section class="soft">
-  <div class="wrap">
-    <h2>See where it came from, choose where it goes</h2>
-    <p class="section-lead">The picker shows which app the link came from and the full address before anything opens.</p>
-    <div class="shots">
-      <figure style="margin:0"><img src="screenshots/picker.png" alt="The picker for a Figma link from Slack: the Figma app at 0, then Chrome Work, Chrome Personal, Safari, Arc and Brave"><figcaption>The picker, for a Figma link from Slack.</figcaption></figure>
-      <figure style="margin:0"><img src="screenshots/browsers.png" alt="Settings, Browsers: drag to reorder, rename profiles, choose new tab or new window"><figcaption>Order, rename and set up each browser and profile.</figcaption></figure>
+<section class="soft" id="apps">
+  <div class="wrap demo-row">
+    <div class="demo-text">
+      <h2>Meeting links open in the meeting app</h2>
+      <p>Zoom, Teams, Figma, Notion and Slack links can open straight in their app. Or keep the choice: the app
+        shows up at key 0 in the picker, above your browsers.</p>
+    </div>
+    <div class="demo-box">
+      <div class="try-tip" data-tip aria-live="polite"></div>
+      <div class="try-frame" id="try-apps"></div>
     </div>
   </div>
 </section>
 
-<section id="install">
+<section id="profiles">
+  <div class="wrap demo-row flip">
+    <div class="demo-text">
+      <h2>Only the browsers and profiles you use</h2>
+      <p>Every Chrome, Brave, Edge and Vivaldi profile shows up on its own, with its account. Switch off the ones
+        you never pick, and the number keys follow.</p>
+    </div>
+    <div class="demo-box">
+      <div class="try-tip" data-tip aria-live="polite"></div>
+      <div class="try-frame" id="try-profiles"></div>
+    </div>
+  </div>
+</section>
+
+<section class="soft" id="install">
   <div class="wrap">
     <h2>Install in a minute</h2>
     <p class="section-lead">Works with Chrome, Brave, Edge, Vivaldi, Arc, Safari and Firefox.</p>
@@ -187,7 +199,7 @@
   </div>
 </section>
 
-<section class="soft">
+<section>
   <div class="wrap">
     <h2>Questions</h2>
     <details><summary>Is it really free?</summary><p>Yes. It's open source under the MIT licence, with no paid tier, account or ads.</p></details>
