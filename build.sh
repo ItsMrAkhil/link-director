@@ -33,12 +33,21 @@ if [ -f Resources/AppIcon.icns ]; then
 fi
 
 if [ "${APPSTORE:-}" = 1 ]; then
+  # The App Store updates its own copies: no Sparkle settings.
+  for key in SUFeedURL SUPublicEDKey SUEnableAutomaticChecks SUScheduledCheckInterval; do
+    plutil -remove "$key" "$APP/Contents/Info.plist"
+  done
   echo "Built $APP (not signed yet)"
   exit 0
 fi
 # The support link's icon: the App Store build has no support link.
 mkdir -p "$APP/Contents/Resources/Support"
 cp Resources/Support/*.png "$APP/Contents/Resources/Support/"
+
+# Sparkle, which installs updates. It keeps the signature its makers gave it.
+mkdir -p "$APP/Contents/Frameworks"
+ditto .build/release/Sparkle.framework "$APP/Contents/Frameworks/Sparkle.framework"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/LinkDirector"
 
 # Ad-hoc signature: fine on this Mac. Use a Developer ID to share the app.
 codesign --force --sign - "$APP"

@@ -30,6 +30,15 @@
 	<string>NSApplication</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<!-- Sparkle updates for the GitHub download. build.sh takes them out of the App Store version. -->
+	<key>SUFeedURL</key>
+	<string>https://github.com/ItsMrAkhil/link-director/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>TxRC4hqZD/YdnLY74FdmWE1vkEjNUz6TeWNTY0ofJSw=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 	<!-- Registering for http/https and HTML files is what makes macOS list the app as a web browser. -->

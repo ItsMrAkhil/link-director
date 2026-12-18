@@ -102,9 +102,9 @@ struct StatusMenuView: View {
             header
             line
             if let update = store.availableUpdate {
-                MenuRow(title: "Link Director \(update.version) is available", detail: "You have \(Updater.currentVersion) · Download from GitHub",
+                MenuRow(title: "Link Director \(update.version) is available", detail: "You have \(Updater.currentVersion) · Install and relaunch",
                         icon: NSApp.applicationIconImage, symbol: "arrow.down.circle") {
-                    run { NSWorkspace.shared.open(update.url) }
+                    run { Updater.shared.check() }
                 }
                 line
             }
@@ -138,9 +138,8 @@ struct StatusMenuView: View {
                 }
             }
             if !Distribution.isAppStore {
-                MenuRow(title: Updater.shared.isChecking ? "Checking for Updates…" : "Check for Updates…",
-                        enabled: !Updater.shared.isChecking) {
-                    run { Updater.shared.check(manual: true) }
+                MenuRow(title: "Check for Updates…") {
+                    run { Updater.shared.check() }
                 }
             }
             if store.prefs.supportOnBreak() { coffeeRow }

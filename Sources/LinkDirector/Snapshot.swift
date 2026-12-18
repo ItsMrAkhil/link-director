@@ -99,7 +99,7 @@ enum Snapshot {
             SettingsState.shared.tab = .general
             save(SettingsView(), look: look, background: false, to: dir.appendingPathComponent("settings-general-update-\(name).png"))
             save(NoticeView(title: "Link Director 9.0.0 is available", subtitle: "You have \(Updater.currentVersion)",
-                            icon: NSApp.applicationIconImage, action: "Download", onAction: {}, onClose: {}),
+                            icon: NSApp.applicationIconImage, action: "Install", onAction: {}, onClose: {}),
                  look: look, background: true, to: dir.appendingPathComponent("notice-update-\(name).png"))
             store.prefs.latestRelease = latest
         }

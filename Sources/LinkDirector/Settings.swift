@@ -570,12 +570,10 @@ struct GeneralPage: View {
             if !Distribution.isAppStore {
                 SettingRow(title: "Check for updates", detail: updateDetail) {
                     if let update = store.availableUpdate {
-                        PlainButton(title: "Download", primary: true, height: 24) { NSWorkspace.shared.open(update.url) }
+                        PlainButton(title: "Install…", primary: true, height: 24) { Updater.shared.check() }
+                            .help("Downloads \(update.version), then relaunches Link Director")
                     } else {
-                        PlainButton(title: Updater.shared.isChecking ? "Checking…" : "Check Now", height: 24) {
-                            Updater.shared.check(manual: true)
-                        }
-                        .disabled(Updater.shared.isChecking)
+                        PlainButton(title: "Check Now", height: 24) { Updater.shared.check() }
                     }
                     LDSwitch(isOn: $store.prefs.checkForUpdates).help("Check once a day")
                 }

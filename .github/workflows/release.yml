@@ -1,10 +1,13 @@
 # Actions → Release → Run workflow.
 # Stops if the app hasn't changed since the last release. Otherwise it tests and builds the app
 # and makes a draft release with the .dmg attached and the changes listed. Write the notes on the
-# draft and press "Publish release": that publishes it and tags the commit.
+# draft and press "Publish release": that publishes it and tags the commit, and puts the notes
+# into the release's appcast.xml, where the app's updater reads them.
 name: Release
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       bump:
@@ -23,6 +26,7 @@ concurrency:
 jobs:
   check:
     name: Check for changes
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       changed: ${{ steps.check.outputs.changed }}
@@ -69,6 +73,16 @@ jobs:
           ./build.sh
           Tools/make-dmg.sh "$VERSION"
 
+      - name: Sign the update for Sparkle
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then
+            echo "::error title=No update key::Add the SPARKLE_PRIVATE_KEY secret to sign updates."
+            exit 1
+          fi
+          Tools/make-appcast.sh "$VERSION"
+
       - name: Write the draft notes
         run: Tools/release-check.sh "${{ inputs.bump }}"
 
@@ -77,9 +91,21 @@ jobs:
           # Drafts left by earlier runs were never published: this one replaces them.
           gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName' |
             while read -r tag; do gh release delete "$tag" --yes; done
-          url=$(gh release create "v$VERSION" "build/Link-Director-$VERSION.dmg" \
+          url=$(gh release create "v$VERSION" "build/Link-Director-$VERSION.dmg" build/appcast.xml \
             --draft --target "$GITHUB_SHA" --title "Link Director $VERSION" --notes-file build/release-notes.md)
           {
             echo "### Draft ready: Link Director $VERSION"
             echo "Write the release notes on the draft, then press **Publish release**: $url"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  notes:
+    name: Put the notes in the appcast
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add the notes
+        run: Tools/appcast-notes.sh "${{ github.event.release.tag_name }}"

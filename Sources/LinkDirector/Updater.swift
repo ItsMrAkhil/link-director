@@ -1,4 +1,8 @@
 import AppKit
+import Combine
+#if canImport(Sparkle)
+import Sparkle
+#endif
 
 /// A published release on GitHub, as far as the update check needs it.
 struct Release: Codable, Equatable {
@@ -6,9 +10,10 @@ struct Release: Codable, Equatable {
     let url: URL
 }
 
-/// Asks GitHub for the latest published release: a little after launch, then about once a day,
-/// and whenever you choose Check for Updates. Drafts aren't visible to it.
-final class Updater {
+/// Keeps the GitHub download up to date with Sparkle: it checks about once a day, and when you
+/// choose Install it downloads the update, checks its signature, replaces the app and relaunches it.
+/// Sparkle's window only opens when you ask; a check that finds something just says so.
+final class Updater: NSObject {
     static let shared = Updater()
     static let repo = "ItsMrAkhil/link-director"
     static let releasesPage = URL(string: "https://github.com/\(repo)/releases/latest")!
@@ -17,65 +22,49 @@ final class Updater {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
-    private(set) var isChecking = false
-    private var timer: Timer?
+    #if canImport(Sparkle)
+    private var controller: SPUStandardUpdaterController?
+    private var watch: AnyCancellable?
+    #endif
 
     func start() {
         // The App Store updates its own copies.
         guard !Distribution.isAppStore else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkIfDue() }
-        timer = Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { [weak self] _ in self?.checkIfDue() }
-        timer?.tolerance = 600
+        #if canImport(Sparkle)
+        let c = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: self)
+        c.updater.automaticallyChecksForUpdates = Store.shared.prefs.checkForUpdates
+        c.startUpdater()
+        controller = c
+        // The "Check for updates" switch in Settings.
+        watch = Store.shared.$prefs.map(\.checkForUpdates).removeDuplicates().dropFirst()
+            .sink { c.updater.automaticallyChecksForUpdates = $0 }
+        #endif
     }
 
-    private func checkIfDue() {
-        let prefs = Store.shared.prefs
-        guard prefs.checkForUpdates else { return }
-        if let last = prefs.lastUpdateCheck, Date().timeIntervalSince(last) < 20 * 3600 { return }
-        check(manual: false)
+    /// Check for Updates, or Install for an update already found: Sparkle's window takes it from there.
+    /// With a check or install already under way, it brings that window forward.
+    func check() {
+        #if canImport(Sparkle)
+        NSApp.activate(ignoringOtherApps: true)
+        controller?.checkForUpdates(nil)
+        #endif
     }
 
-    /// `manual`: from the menu or Settings, so it always says what it found.
-    func check(manual: Bool) {
-        guard !isChecking else { return }
-        isChecking = true
-        Store.shared.objectWillChange.send()
-        Self.fetchLatest { [weak self] release in
-            guard let self else { return }
-            self.isChecking = false
-            let store = Store.shared
-            if let release {
-                store.prefs.lastUpdateCheck = Date()
-                if store.prefs.latestRelease != release { store.prefs.latestRelease = release }
-            } else {
-                store.objectWillChange.send()
-            }
-            self.announce(release, manual: manual)
-        }
-    }
-
-    private func announce(_ release: Release?, manual: Bool) {
+    /// Remembers what a check found, for the menu and Settings.
+    private func found(_ version: String) {
         let store = Store.shared
-        let icon = NSApp.applicationIconImage
-        guard let release else {
-            if manual {
-                Notice.shared.show(title: "Couldn’t check for updates", subtitle: "Check your connection and try again",
-                                   icon: icon, action: nil, handler: nil)
-            }
-            return
-        }
-        guard Self.isNewer(release.version, than: Self.currentVersion) else {
-            if manual {
-                Notice.shared.show(title: "Link Director is up to date", subtitle: "Version \(Self.currentVersion)",
-                                   icon: icon, action: nil, handler: nil)
-            }
-            return
-        }
-        // Without being asked, say so once per version; the menu keeps showing it after that.
-        guard manual || store.prefs.notifiedVersion != release.version else { return }
-        store.prefs.notifiedVersion = release.version
-        Notice.shared.show(title: "Link Director \(release.version) is available", subtitle: "You have \(Self.currentVersion)",
-                           icon: icon, action: "Download") { NSWorkspace.shared.open(release.url) }
+        store.prefs.lastUpdateCheck = Date()
+        let release = Release(version: version, url: Self.releasesPage)
+        if store.prefs.latestRelease != release { store.prefs.latestRelease = release }
+    }
+
+    /// A check on its own found an update: say so once per version; the menu keeps showing it.
+    private func remind(_ version: String) {
+        let store = Store.shared
+        guard store.prefs.notifiedVersion != version else { return }
+        store.prefs.notifiedVersion = version
+        Notice.shared.show(title: "Link Director \(version) is available", subtitle: "You have \(Self.currentVersion)",
+                           icon: NSApp.applicationIconImage, action: "Install") { [weak self] in self?.check() }
     }
 
     // MARK: GitHub
@@ -124,3 +113,30 @@ extension Store {
         return r
     }
 }
+
+#if canImport(Sparkle)
+extension Updater: SPUUpdaterDelegate {
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        DispatchQueue.main.async { self.found(item.displayVersionString) }
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        DispatchQueue.main.async { self.found(Self.currentVersion) }
+    }
+}
+
+extension Updater: SPUStandardUserDriverDelegate {
+    /// A menu bar app: Sparkle leaves checks it started on its own to us, instead of opening a window.
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
+        false
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        guard !handleShowingUpdate, !state.userInitiated else { return }
+        let version = update.displayVersionString
+        DispatchQueue.main.async { self.remind(version) }
+    }
+}
+#endif
