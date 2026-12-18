@@ -28,4 +28,8 @@ swift Tools/volume-icon.swift Resources/AppIcon.icns build/VolumeIcon.icns
 rm -f "$dmg"
 "$venv/bin/dmgbuild" -s Tools/dmg-settings.py -D app="$app" -D background=build/dmg-background.tiff -D icon=build/VolumeIcon.icns \
     "Link Director" "$dmg" >/dev/null
+# With a Developer ID (see build.sh), the disk image is signed too, ready for Tools/notarize.sh.
+if [ -n "${DEVELOPER_ID:-}" ]; then
+    codesign --force --timestamp --sign "$DEVELOPER_ID" "$dmg"
+fi
 echo "$dmg"

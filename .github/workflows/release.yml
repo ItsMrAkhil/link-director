@@ -66,12 +66,51 @@ jobs:
       - name: Test
         run: swift test
 
-      - name: Build
+      - name: Set up the Developer ID
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
         run: |
+          if [ -z "$P12" ] || [ -z "$P12_PASSWORD" ]; then
+            echo "::error title=No Developer ID::Add the DEVELOPER_ID_P12 and DEVELOPER_ID_P12_PASSWORD secrets to sign the app."
+            exit 1
+          fi
+          # A keychain of its own for this run, holding only the certificate, with Apple's
+          # Developer ID intermediate so the signature chains to Apple's root.
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application: [^"]*"' | tr -d '"' | head -1)
+          [ -n "$identity" ] || { echo "::error title=No Developer ID::The certificate didn't import as a valid signing identity."; exit 1; }
+          echo "DEVELOPER_ID=$identity" >> "$GITHUB_ENV"
+
+      - name: Build, sign and notarize
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          if [ -z "$NOTARY_KEY" ] || [ -z "$NOTARY_KEY_ID" ]; then
+            echo "::error title=No notary key::Add the NOTARY_KEY and NOTARY_KEY_ID secrets (and NOTARY_ISSUER for a Team Key)."
+            exit 1
+          fi
           plutil -replace CFBundleShortVersionString -string "$VERSION" Resources/Info.plist
           plutil -replace CFBundleVersion -string "${{ github.run_number }}" Resources/Info.plist
           ./build.sh
+          Tools/notarize.sh "build/Link Director.app"
           Tools/make-dmg.sh "$VERSION"
+          Tools/notarize.sh "build/Link-Director-$VERSION.dmg"
+          spctl --assess --type open --context context:primary-signature -v "build/Link-Director-$VERSION.dmg"
+          spctl --assess --type execute -v "build/Link Director.app"
 
       - name: Sign the update for Sparkle
         env:
@@ -82,6 +121,10 @@ jobs:
             exit 1
           fi
           Tools/make-appcast.sh "$VERSION"
+
+      - name: Remove the signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
 
       - name: Write the draft notes
         run: Tools/release-check.sh "${{ inputs.bump }}"

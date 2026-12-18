@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The GitHub download, signed with a Developer ID and the hardened runtime. build.sh signs with this file. -->
+<plist version="1.0">
+<dict>
+	<!-- Arc opens private links through AppleScript; macOS still asks the user first. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+</dict>
+</plist>
