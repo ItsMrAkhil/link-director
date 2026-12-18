@@ -103,7 +103,7 @@ struct StatusMenuView: View {
             line
             if let update = store.availableUpdate {
                 MenuRow(title: "Link Director \(update.version) is available", detail: "You have \(Updater.currentVersion) · Install and relaunch",
-                        icon: NSApp.applicationIconImage, symbol: "arrow.down.circle") {
+                        icon: NSApp.applicationIconImage, trailingGlyph: "download-circle-01") {
                     run { Updater.shared.check() }
                 }
                 line
@@ -123,29 +123,29 @@ struct StatusMenuView: View {
             } else {
                 ForEach(store.recent) { r in recentRow(r) }
             }
-            MenuRow(title: "Open last link in another browser…", shortcut: "⌥⌘L", enabled: !store.recent.isEmpty) {
+            MenuRow(title: "Open last link in another browser…", glyph: "link-square-02", shortcut: "⌥⌘L", enabled: !store.recent.isEmpty) {
                 run { PickerWindow.shared.reopenLast() }
             }
             line
             if store.isPaused {
-                MenuRow(title: "Resume picker") { store.resume() }
+                MenuRow(title: "Resume picker", glyph: "play-circle") { store.resume() }
             } else if store.prefs.askEnabled {
                 PauseRow(close: close)
             }
             if !store.isDefaultBrowser {
-                MenuRow(title: "Make Link Director your default browser…") {
+                MenuRow(title: "Make Link Director your default browser…", glyph: "internet") {
                     run { DefaultBrowser.make { store.refreshDefault() } }
                 }
             }
             if !Distribution.isAppStore {
-                MenuRow(title: "Check for Updates…") {
+                MenuRow(title: "Check for Updates…", glyph: "reload") {
                     run { Updater.shared.check() }
                 }
             }
             if store.prefs.supportOnBreak() { coffeeRow }
-            MenuRow(title: "Settings…", shortcut: "⌘,") { run { SettingsWindow.shared.show() } }
+            MenuRow(title: "Settings…", glyph: "settings-01", shortcut: "⌘,") { run { SettingsWindow.shared.show() } }
             line
-            MenuRow(title: "Quit Link Director", shortcut: "⌘Q") { NSApp.terminate(nil) }
+            MenuRow(title: "Quit Link Director", glyph: "power", shortcut: "⌘Q") { NSApp.terminate(nil) }
         }
         .padding(6)
         .frame(width: 320)
@@ -208,10 +208,14 @@ struct MenuRow: View {
     let title: String
     var detail: String? = nil
     var icon: NSImage? = nil
+    /// A line icon from Resources/Icons in the icon's place, for rows that act rather than open a link.
+    var glyph: String? = nil
     var trailing: String? = nil
     var shortcut: String? = nil
     /// A symbol at the right edge: a submenu arrow or pop-up chevrons.
     var symbol: String? = nil
+    /// A line icon from Resources/Icons at the right edge.
+    var trailingGlyph: String? = nil
     var enabled = true
     /// Set for rows that open an NSMenu from themselves.
     var anchor: AnchorHolder? = nil
@@ -224,6 +228,8 @@ struct MenuRow: View {
         HStack(spacing: 8) {
             if let icon {
                 Image(nsImage: icon).resizable().interpolation(.high).frame(width: 18, height: 18)
+            } else if let glyph {
+                LineIcon(name: glyph, size: 16).frame(width: 18, height: 18)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
@@ -238,6 +244,9 @@ struct MenuRow: View {
             if let symbol {
                 Image(systemName: symbol).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(quiet)
             }
+            if let trailingGlyph {
+                LineIcon(name: trailingGlyph, size: 14).foregroundStyle(quiet)
+            }
         }
         .foregroundStyle(on ? Color.white : (enabled ? Color.primary : Color.secondary))
         .padding(.horizontal, 10)
@@ -248,6 +257,36 @@ struct MenuRow: View {
         .onHover { hover = $0 }
         .onTapGesture { if enabled { action() } }
         .pointerCursor(enabled)
+    }
+}
+
+/// A Hugeicons line icon (MIT, see Resources/Icons/LICENSE.md), tinted like text.
+/// Draws nothing when the app runs without its bundle, as in `swift run`.
+struct LineIcon: View {
+    let name: String
+    let size: CGFloat
+
+    private static var cache: [String: NSImage] = [:]
+
+    static func image(_ name: String) -> NSImage? {
+        if let hit = cache[name] { return hit }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "pdf", subdirectory: "Icons"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        image.isTemplate = true
+        cache[name] = image
+        return image
+    }
+
+    var body: some View {
+        Group {
+            if let image = Self.image(name) {
+                Image(nsImage: image).renderingMode(.template).resizable().interpolation(.high)
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
@@ -275,7 +314,7 @@ struct PauseRow: View {
     @State private var anchor = AnchorHolder()
 
     var body: some View {
-        MenuRow(title: "Pause picker", symbol: "chevron.right", anchor: anchor) {
+        MenuRow(title: "Pause picker", glyph: "pause-circle", symbol: "chevron.right", anchor: anchor) {
             guard let v = anchor.view else { return }
             let hours = [1, 2, 4, 8].map { h in
                 MenuChoice(title: h == 1 ? "For 1 hour" : "For \(h) hours") { store.pause(for: TimeInterval(h) * 3600); close() }

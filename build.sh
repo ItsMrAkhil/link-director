@@ -28,6 +28,8 @@ mkdir -p "$APP/Contents/Resources/Sounds"
 cp Resources/Sounds/*.mp3 "$APP/Contents/Resources/Sounds/"
 mkdir -p "$APP/Contents/Resources/AppIcons"
 cp Resources/AppIcons/*.png "$APP/Contents/Resources/AppIcons/"
+mkdir -p "$APP/Contents/Resources/Icons"
+cp Resources/Icons/*.pdf Resources/Icons/LICENSE.md "$APP/Contents/Resources/Icons/"
 if [ -f Resources/AppIcon.icns ]; then
   cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
