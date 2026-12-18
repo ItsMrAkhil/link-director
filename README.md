@@ -30,12 +30,11 @@ belongs to. One key, and you're there.
 ## Install
 
 Download the `.dmg` from the [latest release](https://github.com/ItsMrAkhil/link-director/releases/latest),
-open it and drag **Link Director** onto **Applications**. It isn't signed with an Apple Developer ID, so
-the first time you open it macOS stops it: open **System Settings → Privacy & Security** and click
-**Open Anyway**. Then make it your default browser from its menu bar menu.
+open it and drag **Link Director** onto **Applications**. It's signed with an Apple Developer ID and
+notarized by Apple, so it opens straight away. Then make it your default browser from its menu bar menu.
 
-Link Director checks GitHub for a newer release about once a day and tells you when there is one.
-You can check yourself from its menu, or turn this off in Settings → General.
+Link Director checks for a new version about once a day. When there is one, click **Install** and it
+updates itself and relaunches. You can check yourself from its menu, or turn this off in Settings → General.
 
 ## Screenshots
 
@@ -127,7 +126,6 @@ On GitHub: **Actions → Release → Run workflow**, and pick which part of the 
 - Onboarding screens: first launch opens Settings → General with the default-browser banner instead.
 - Safari profiles and Arc spaces: no public way to choose them.
 - Firefox profiles open with `-P`; if that profile is already running elsewhere Firefox may refuse.
-- Developer ID signing and notarisation: releases are unsigned, so macOS asks you to confirm the first launch.
 
 ## Support
 
