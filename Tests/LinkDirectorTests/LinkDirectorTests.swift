@@ -117,6 +117,22 @@ final class AppCatalogTests: XCTestCase {
     }
 }
 
+final class BadgeTests: XCTestCase {
+    private func row(_ bundle: String, _ dir: String?) -> BrowserProfile {
+        BrowserProfile(id: dir.map { "\(bundle)#\($0)" } ?? bundle, bundleID: bundle,
+                       appURL: URL(fileURLWithPath: "/Applications/\(bundle).app"), appName: bundle,
+                       profileName: dir, profileDir: dir, detail: "", engine: .chromium)
+    }
+
+    func testOnlyBrowsersWithSeveralProfilesNeedBadges() {
+        let work = row("chrome", "Work"), home = row("chrome", "Home"), brave = row("brave", "Personal")
+        let list = [work, home, brave, row("safari", nil)]
+        XCTAssertTrue(Store.hasOtherProfiles(work, in: list))
+        XCTAssertTrue(Store.hasOtherProfiles(home, in: list))
+        XCTAssertFalse(Store.hasOtherProfiles(brave, in: list))
+    }
+}
+
 final class PickerModelTests: XCTestCase {
     private func option(_ id: String, app: Bool = false) -> PickerOption {
         let b = BrowserProfile(id: id, bundleID: id, appURL: URL(fileURLWithPath: "/Applications/\(id).app"), appName: id,

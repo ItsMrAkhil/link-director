@@ -817,7 +817,7 @@ struct BrowsersPage: View {
                             .disabled(!b.supportsPrivate)
                             .help(b.supportsPrivate ? "" : "\(b.shortName) can’t be asked for a private window")
                     }
-                    if b.profileName != nil {
+                    if store.badge(for: b) != nil {
                         GridRow {
                             fieldLabel("Badge colour")
                             HStack(spacing: 8) {

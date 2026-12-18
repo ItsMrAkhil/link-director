@@ -103,10 +103,16 @@ final class Store: ObservableObject {
         b.profileName == nil ? label(for: b) : "\(b.shortName) · \(label(for: b))"
     }
 
-    /// The badge letter on the browser icon, for profiles.
+    /// The badge letter on the browser icon, which tells profiles of one browser apart. A browser
+    /// with a single profile has nothing to tell apart, so it shows none.
     func badge(for b: BrowserProfile) -> String? {
-        guard b.profileName != nil else { return nil }
+        guard b.profileName != nil, Self.hasOtherProfiles(b, in: browsers) else { return nil }
         return label(for: b).first.map { String($0).uppercased() }
+    }
+
+    /// Whether the list has another row of the same browser.
+    static func hasOtherProfiles(_ b: BrowserProfile, in list: [BrowserProfile]) -> Bool {
+        list.contains { $0.bundleID == b.bundleID && $0.id != b.id }
     }
 
     func badgeIndex(for b: BrowserProfile) -> Int { prefs.badgeColors[b.id] ?? BadgeColor.index(for: b.id) }
