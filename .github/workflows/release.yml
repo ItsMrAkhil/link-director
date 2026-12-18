@@ -92,9 +92,9 @@ jobs:
           gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName' |
             while read -r tag; do gh release delete "$tag" --yes; done
           url=$(gh release create "v$VERSION" "build/Link-Director-$VERSION.dmg" build/appcast.xml \
-            --draft --target "$GITHUB_SHA" --title "Link Director $VERSION" --notes-file build/release-notes.md)
+            --draft --target "$GITHUB_SHA" --title "v$VERSION" --notes-file build/release-notes.md)
           {
-            echo "### Draft ready: Link Director $VERSION"
+            echo "### Draft ready: v$VERSION"
             echo "Write the release notes on the draft, then press **Publish release**: $url"
           } >> "$GITHUB_STEP_SUMMARY"
 
